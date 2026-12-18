@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-k>
+<head data-k>
+<meta charset="utf-8" data-k>
+<meta name="viewport" content="width=device-width,initial-scale=1" data-k>
+<title data-k>學用品費用核算系統</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" data-k>
+<style data-k>
+/* VOICE: 行政工具，冷靜精確，像會計用的量測儀器
+   IDEA: 一條刻度尺——材料總額被切成國際處調撥、教務處經費、雙語班與留學班負擔
+   PICTURE: 讀數列 + 分割刻度條；上方是可拖曳排序的領域分頁，下方是兩行式品項卡
+   COLOUR and TYPE: 鋁灰底、黑字、橘色指針；Geist 數字 + Noto Sans TC
+   LAYOUT: 單欄、最寬 1180px、不橫向捲動；窄螢幕逐步堆疊 */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1d1f22);--ink:light-dark(#111,#eceef0);--mute:light-dark(#5d6168,#9a9fa6);--line:light-dark(#d5d8dc,#33363b);--acc:#ff4f00;--ip:light-dark(#1f5fbf,#6ea4ff);--ipb:light-dark(#8a5cc0,#b896e6);--off:light-dark(#0d7680,#5cc8d1);--sp:light-dark(#111,#eceef0);--warn:light-dark(#b42318,#ff8a80);--ok:light-dark(#1a7f37,#5bd17d);--hi:light-dark(#fff3ec,#2a1d16)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Geist,"Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(3vw,12px)}
+header{padding:20px 0 0}
+h1{font-size:clamp(22px,3vw,30px);line-height:1.1;margin:0;font-weight:700}
+.sub{color:var(--mute);margin:4px 0 0;font-size:13px}
+.top{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:flex-end;justify-content:space-between}
+.save{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.st{font-size:13px;color:var(--mute)}.st.dirty{color:var(--acc);font-weight:500}
+button{font:inherit;font-size:14px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;white-space:nowrap}
+label.btn{font-size:14px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+button.sm{min-height:32px;padding:0 10px;font-size:13px}
+button.danger{color:var(--warn);border-color:var(--warn);font-weight:700}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-height:38px;width:100%}
+input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0;margin:0;accent-color:var(--acc)}
+.terms{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px}
+.terms .lb{font-size:13px;color:var(--mute);margin-right:2px}
+.terms button{min-height:34px;border-radius:999px;padding:0 14px;font-weight:700}
+.terms button small{font-weight:400;color:var(--mute);margin-left:4px;font-size:12px}
+.terms button.on{background:var(--acc);border-color:var(--acc);color:#fff}.terms button.on small{color:#fff;opacity:.85}
+.terms button#tDel{color:var(--warn);border-color:currentColor}.terms button#tDel.danger{background:var(--warn);color:#fff}
+.terms button.add{font-weight:400;color:var(--mute);border-style:dashed}
+.tform{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;padding:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;font-size:14px}
+#tCls td.dh{width:28px;cursor:grab;color:var(--mute);font-size:18px;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;padding-top:10px}
+#tCls tr.drag{opacity:.45}#tCls tr.over-t td{box-shadow:inset 0 3px 0 var(--acc)}#tCls tr.over-b td{box-shadow:inset 0 -3px 0 var(--acc)}
+@media(max-width:900px){#tCls td.dh{padding-left:10px!important;float:right}#tCls td.dh::before{display:none}}
+#rescue[hidden],.tform[hidden],#areaPanel[hidden],#clsTools[hidden]{display:none}.tform input[type=text]{width:120px}.tform label{display:flex;gap:6px;align-items:center}
+.areas{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.areas a{display:flex;flex-direction:column;padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none;font-weight:700;font-size:15px;line-height:1.25}
+.areas a small{font-weight:400;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums}
+.areas a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.areas a.on small{color:inherit;opacity:.75}
+.areas a[data-drag]{cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}.areas a.over{outline:2px dashed var(--acc);outline-offset:2px}.areas a.drag{opacity:.4}
+.areas a.mg{justify-content:center;font-weight:400;color:var(--mute);border-style:dashed}
+.hint{font-size:12px;color:var(--mute);margin:4px 0 0}
+.reads{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:12px}
+.rd{background:var(--card);padding:10px 12px}
+.rd b{display:block;font-size:clamp(19px,2.3vw,25px);line-height:1.15;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rd span{font-size:12px;color:var(--mute)}
+.rd.ip b{color:var(--ip)}.rd.ipb b{color:var(--ipb)}.rd.off b{color:var(--off)}.rd.fee b{color:var(--acc)}
+.bar{display:flex;height:12px;border-radius:3px;overflow:hidden;background:var(--line);margin-top:10px}
+.bar i{display:block;height:100%;transition:width .4s}
+.bar .a{background:var(--ip)}.bar .c{background:var(--off)}.bar .b{background:var(--sp)}.bar .d{background:var(--ipb)}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:3px;gap:4px 12px;flex-wrap:wrap}
+.ticks i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+nav{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line);margin-top:14px}
+nav a{padding:9px 12px;color:var(--mute);text-decoration:none;border-bottom:3px solid transparent;font-weight:500;font-size:14px}
+nav a.on{color:var(--ink);border-color:var(--acc)}
+main{padding:14px 0 40px}
+.view{display:none}.view.on{display:block}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.tools .q{flex:1 1 200px}.tools select{width:auto}
+.tools label.all{display:flex;gap:6px;align-items:center;font-size:14px;padding:0 6px}
+.note{font-size:12px;color:var(--mute);margin:0 0 8px}
+.note.warn{color:var(--acc);font-weight:500;font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h3{margin:0 0 8px;font-size:16px}
+/* 品項卡 */
+.list{background:var(--card);border:1px solid var(--line);border-radius:10px}
+.row,.hd{display:grid;gap:4px 6px;padding:8px 10px;border-bottom:1px solid var(--line);align-items:start;
+  grid-template-columns:20px 24px minmax(0,3fr) minmax(0,2fr) 70px 54px 80px 96px 28px;
+  grid-template-areas:"sel no name spec qty unit price sub del" ". . tg dept order order order vendor ."}
+.hd{font-size:12px;color:var(--mute);line-height:1.3;padding-block:8px}
+.row.on{background:var(--hi)}
+.row.var{border-left:4px solid var(--acc);padding-left:6px}.row.var .g-no{color:var(--acc);font-weight:700}
+.row.var .g-name input{color:var(--mute);font-weight:400}
+.addv{min-height:26px;padding:0 8px;font-size:12px;border-style:dashed;color:var(--mute);border-radius:999px}
+.addv:hover{color:var(--acc);border-color:var(--acc)}
+.vsum{flex-basis:100%;font-size:11px;color:var(--acc);font-weight:500}
+.row[hidden]{display:none}
+.g-sel{grid-area:sel;padding-top:10px}.g-no{grid-area:no;padding-top:9px;font-size:12px;color:var(--mute);text-align:right}
+.g-name{grid-area:name}.g-spec{grid-area:spec}.g-qty{grid-area:qty}.g-unit{grid-area:unit}.g-price{grid-area:price}.g-sub{grid-area:sub}.g-del{grid-area:del}
+.g-tg{grid-area:tg;position:relative}.g-dept{grid-area:dept;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;padding-top:4px}.g-order{grid-area:order}.g-vendor{grid-area:vendor}label.fl.g-order{display:flex;gap:6px;align-items:center}.g-order::before{display:none!important}.g-order input{flex:1}
+.st-sel{width:auto;font-size:13px;min-height:32px;padding:3px 8px;font-weight:700;border-radius:999px}
+.st-sel.s0{color:var(--acc);border-color:var(--acc)}.st-sel.s3{color:var(--ipb);border-color:var(--ipb)}.st-sel.s1{color:var(--ip);border-color:var(--ip)}.st-sel.s2{color:var(--ok);border-color:var(--ok);background:light-dark(#e3f4e8,#1b3324)}
+.row.arrived .g-name input{color:var(--mute)}
+.ob{display:inline-flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}.ob button{min-height:30px;padding:0 9px;font-size:12px}.ob button.on{font-weight:700}.ob .b0.on{color:#fff;background:var(--acc);border-color:var(--acc)}.ob .b1.on{color:#fff;background:var(--ip);border-color:var(--ip)}.ob .b3.on{color:#fff;background:var(--ipb);border-color:var(--ipb)}.ob .b2.on{color:#fff;background:var(--ok);border-color:var(--ok)}
+.prog{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 10px;font-size:13px;color:var(--mute)}
+.prog .pb{flex:1 1 220px;display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line)}
+.prog .pb i{display:block;height:100%}.prog b{color:var(--ink);font-variant-numeric:tabular-nums}
+.row input{font-size:14px;min-height:34px;padding:5px 7px;border-color:transparent;background:transparent}
+.row input:hover,.row input:focus{border-color:var(--line);background:var(--card)}
+.row input.num{text-align:right;font-variant-numeric:tabular-nums}
+.row input.man{color:var(--acc);font-weight:700}
+.row input::placeholder{color:var(--mute);opacity:1}
+.row .g-name input{font-weight:500}
+.fl{display:block}
+.fl::before{content:attr(data-l);display:none;font-size:11px;color:var(--mute)}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;border:1px solid currentColor;white-space:nowrap}
+.tag.SP{color:var(--sp)}.tag.IP{color:var(--ip)}.tag.SPIP{color:var(--acc)}.tag.OFF{color:var(--off)}.tag.none{color:var(--warn)}
+.atag{font-size:11px;color:var(--mute);border:1px dashed var(--line);border-radius:4px;padding:0 5px}
+.per{display:block;font-size:11px;color:var(--mute);line-height:1.35}
+.g-dept .per{flex-basis:100%}
+details.pick summary{cursor:pointer;list-style:none;padding:5px 8px;border-radius:6px;font-size:13px;border:1px dashed var(--line);line-height:1.4}
+details.pick summary::-webkit-details-marker{display:none}
+details.pick[open] summary{border-color:var(--acc)}
+.pop{position:absolute;z-index:5;top:100%;left:0;width:min(290px,85vw);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 12px 30px rgba(0,0,0,.18)}
+.pop label{display:flex;gap:8px;align-items:center;padding:4px 2px;font-size:14px}
+.pop h4{margin:6px 0 2px;font-size:12px;color:var(--mute);font-weight:500}
+.pop .qk{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.del{border:0;background:none;color:var(--mute);min-height:34px;padding:0 6px;font-size:18px}
+.del:hover{color:var(--warn)}
+.foot{padding:10px;font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 18px}
+.foot b{color:var(--ink);font-variant-numeric:tabular-nums}
+.empty{padding:28px 12px;text-align:center;color:var(--mute)}
+/* 表格 */
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:500;color:var(--mute);font-size:12px;padding:8px;border-bottom:1px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+tr.grp td{font-weight:700;background:light-dark(#f3f4f6,#24272b)}tr.sub td:first-child{padding-left:22px;color:var(--mute)}tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.vcard{margin-bottom:14px}.vcard h3{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;align-items:baseline;margin:0 0 8px;font-size:17px}.vcard h3 small{font-size:13px;font-weight:400;color:var(--mute)}.vcard h3 b{font-variant-numeric:tabular-nums}
+.vcard .cp{min-height:30px;font-size:12px;padding:0 10px}
+.res{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.res.ok{background:light-dark(#e3f4e8,#1b3324);color:var(--ok)}.res.over{background:light-dark(#e3f4e8,#1b3324);color:var(--ok)}.res.bad{background:light-dark(#fde7e5,#3a1f1d);color:var(--warn)}
+.cname .tag{margin-left:6px}
+.small{font-size:11px;color:var(--mute);font-weight:400;display:block}
+.grid2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}
+.stackc{display:grid;gap:14px}
+label.f{display:grid;gap:3px;font-size:13px;color:var(--mute);margin-bottom:10px}
+.mini{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:6px;margin-bottom:6px;align-items:center}
+.mini select{font-size:14px}
+.mini .sm{min-height:34px;padding:0 8px}
+.chk{list-style:none;margin:0;padding:0}
+.chk li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:6px;background:var(--ok)}
+.dot.w{background:var(--acc)}.dot.e{background:var(--warn)}
+.chk small{display:block;color:var(--mute)}
+details.brk{border-bottom:1px solid var(--line);padding:7px 0}
+details.brk summary{cursor:pointer;font-weight:500;font-size:14px}
+details.brk table{margin-top:6px}
+h3.sec{margin:20px 0 4px;font-size:16px}
+textarea{min-height:100px;font-size:14px}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;display:none;gap:12px;align-items:center;z-index:9;font-size:14px;max-width:92vw}
+.toast.on{display:flex}.toast button{min-height:32px;background:transparent;color:var(--acc);border-color:var(--acc)}
+@media(max-width:900px){
+  .grid2{grid-template-columns:minmax(0,1fr)}
+  .hd{display:none}
+  .fl::before{display:block}
+  .row{grid-template-columns:20px repeat(4,minmax(0,1fr)) 28px;
+    grid-template-areas:"sel name name spec spec del" ". qty unit price sub ." ". tg tg dept dept ." ". order order vendor vendor ."}
+  .g-no{display:none}
+  .stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}
+  .stack td{display:flow-root;border:0;padding:2px 10px 2px 9em;text-align:start;white-space:normal}
+  .stack td::before{content:attr(data-l);float:left;width:8.5em;margin-left:-8.5em;color:var(--mute);font-size:12px;font-weight:400}
+  .stack td:empty{display:none}.stack tfoot tr{border-top:2px solid var(--ink)}.stack tfoot td{border-top:0}
+}
+@media(max-width:560px){
+  .row{grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) 28px;
+    grid-template-areas:"sel name name del" ". spec spec ." ". qty unit ." ". price sub ." ". tg tg ." ". dept dept ." ". order order ." ". vendor vendor ."}
+  .mini{grid-template-columns:minmax(0,1fr) auto}.mini select{grid-column:1/-1;grid-row:2}
+}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body data-k>
+<header data-k><div class="wrap">
+  <div class="top">
+    <div><h1>學用品費用核算系統</h1><p class="sub">資料儲存在這台電腦的瀏覽器・依收費對象人數平均分攤；留學班依領域由國際處調撥或向學生收費，教室設備由教務處經費支出</p></div>
+    <div class="save"><span class="st" id="st">已儲存</span><button id="bUndo" disabled>↶ 上一步</button><button id="bRedo" disabled title="重做（Ctrl+Y）">↷ 重做</button><button id="bBackup">備份 / 匯出</button><button class="pri" id="bSave">儲存</button></div>
+  </div>
+  <div class="card" id="rescue" hidden style="margin-top:12px;border-color:var(--acc);background:var(--hi)">
+    <h3 style="margin:0 0 4px">這台電腦上找到尚未儲存的資料</h3>
+    <p class="note" style="font-size:13px;color:var(--ink)">下面是這個瀏覽器裡保留的未儲存資料。找到含有你要的領域（例如健康與護理、表演藝術）的那一份，按「還原這份」，確認無誤後再按「儲存」。</p>
+    <div id="rsList"></div>
+    <div class="tools" style="margin:6px 0 0"><button id="rsNo">關閉，不再顯示</button><button id="rsLater">這次先關閉</button></div>
+  </div>
+  <div class="terms" id="terms"></div>
+  <div class="tform" id="tform" hidden><span>新學期名稱</span><input type="text" id="tName" placeholder="例如 1161"><label><input type="checkbox" id="tCopy"> 同時複製目前學期的品項（狀態歸零）</label><button class="pri sm" id="tOk">建立</button><button class="sm" id="tX">取消</button><span class="note" style="margin:0">班級、人數、領域與收費設定會從目前學期複製，建立後可再修改。</span></div>
+  <div class="areas" id="areas"></div>
+  <p class="hint">按住領域分頁拖曳，可以調換順序</p>
+  <div class="card" id="areaPanel" hidden style="margin-top:8px">
+    <h3 id="apH">管理領域</h3>
+    <p class="note">新增、改名或刪除本學期的學用品領域；「留學班費用」決定該領域留學班的部分由國際處調撥，或向留學班學生收費。</p>
+    <div id="areaEd"></div>
+    <div class="mini" style="margin-top:8px;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto"><input id="newArea" placeholder="新領域名稱，例如 音樂" aria-label="新領域名稱"><select id="newPay" aria-label="新領域的留學班費用"><option value="alloc">留學班：國際處調撥</option><option value="charge">留學班：向學生收費</option></select><button class="pri sm" id="bAddA">＋ 新增領域</button></div>
+    <div class="tools" style="margin:6px 0 0"><button class="sm" id="apX">完成</button></div>
+  </div>
+  <div class="reads" id="reads"></div>
+  <div class="bar" id="bar"></div>
+  <div class="ticks" id="ticks"></div>
+  <nav id="nav"><a data-t="items">品項明細</a><a data-t="vendors">廠商彙整</a><a data-t="classes">班級與人數</a><a data-t="fees">各班收費</a><a data-t="grades">年段彙總</a><a data-t="check">檢查</a></nav>
+</div></header>
+
+<main data-k><div class="wrap">
+<section class="view" id="v-items">
+  <p class="note warn" id="allNote" hidden>「全部」只供檢視與刪除；新增或匯入品項，請先點上方的領域分頁，品項會歸屬到該領域。</p>
+  <div class="tools">
+    <label class="all"><input type="checkbox" id="selAll"> 全選</label>
+    <select id="fq" aria-label="班級篩選"></select>
+    <select id="fd" aria-label="學部篩選"><option value="">全部學部</option><option value="SP">雙語班</option><option value="IP">留學班</option><option value="SP+IP">雙語班+留學班</option><option>教室設備</option><option value="—">未選對象</option></select>
+    <select id="fs" aria-label="購買狀態篩選"><option value="">全部狀態</option><option value="0">待購買</option><option value="3">已請購</option><option value="1">已下單</option><option value="2">已到貨</option><option value="x">尚未到貨</option></select>
+    <button class="pri" id="bAdd">＋ 新增品項</button>
+    <button id="bPasteT">從 Excel 貼上</button>
+    <select id="bMark" disabled aria-label="批次標記購買狀態"><option value="">選取標記為…</option><option value="0">待購買</option><option value="3">已請購</option><option value="1">已下單</option><option value="2">已到貨</option></select>
+    <button id="bDelSel" disabled>刪除選取</button>
+    <button id="bDelAll">全部刪除</button>
+  </div>
+  <div id="pasteBox" class="card" hidden style="margin-bottom:10px">
+    <h3 id="pasteH">從 Excel 批次貼上</h3>
+    <p class="note">在 Excel 選取含標題列的範圍（品項、規格、數量、單位、單價、小計、收費對象、購買狀態、單號、廠商）複製後貼上，欄位順序不拘。沒有標題列時依序視為：品項、規格、數量、單位、單價、收費對象、單號、廠商。收費對象會依文字自動對應班級並保留原文；寫「教務處」或學部寫「教室設備」的歸教務處經費。</p>
+    <textarea id="pasteTa"></textarea>
+    <p class="note" id="pasteInfo" style="margin-top:6px"></p>
+    <div class="tools" style="margin:8px 0 0"><button class="pri" id="bPasteR">匯入並取代本領域品項</button><button id="bPaste">加在後面</button><button id="bPasteX">取消</button></div>
+  </div>
+  <div class="prog" id="prog"></div>
+  <details class="card" id="ordBox" style="margin-bottom:10px;padding:10px 14px" open><summary style="cursor:pointer;font-weight:700;font-size:14px">依單號一鍵標記到貨</summary>
+    <p class="note" style="margin:6px 0">同一張單號通常一起到貨：按右側按鈕，整張單號的品項會一次改成該狀態（含其他領域的同單號品項）。</p>
+    <div class="tbl"><table id="tOrd" class="stack"><thead><tr><th>單號</th><th>廠商</th><th class="n">項數</th><th class="n">金額</th><th>目前狀態</th><th class="n">整單標記</th></tr></thead><tbody></tbody></table></div></details>
+  <p class="note" id="itemNote"></p>
+  <div class="list" id="list"></div>
+</section>
+
+<section class="view" id="v-vendors">
+  <div class="tools">
+    <select id="vSel" aria-label="廠商"></select>
+    <select id="vSt" aria-label="購買狀態"><option value="">全部狀態</option><option value="0">只列待購買</option><option value="3">已請購</option><option value="x">尚未到貨</option><option value="1">已下單</option><option value="2">已到貨</option></select>
+    <button id="bCopyV">複製目前清單（貼到 Excel／Email）</button>
+  </div>
+  <p class="note" id="vNote"></p>
+  <div id="vList"></div>
+</section>
+
+<section class="view" id="v-classes">
+  <div class="grid2">
+    <div>
+      <h3 class="sec" id="clsH" style="margin-top:0"></h3>
+      <p class="note" id="clsNote"></p>
+      <div class="tbl"><table id="tCls" class="stack"><thead></thead><tbody></tbody></table></div>
+      <div class="tools" id="clsTools" style="margin-top:10px"><button class="pri" id="bAddC">＋ 新增班級</button><select id="cpFrom" aria-label="從其他領域複製班級"></select><button id="bCpFrom">複製班級過來</button></div>
+    </div>
+    <div class="stackc">
+      <div id="termEd" hidden></div>
+      <div class="card">
+        <h3>收費設定</h3>
+        <label class="f">加收比例（%）<input type="number" id="sBuf" min="0" step="1"></label>
+        <label class="f">每人收費進位方式<select id="sRnd"><option value="r1">四捨五入到元</option><option value="c10">無條件進位到十元</option><option value="r10">四捨五入到十元</option></select></label>
+        <p class="note">「實收覆寫」留空用計算值，有填就以該金額作為全部領域合計的每人收費。「處室經費」（如教務處）全額由處室支出，不向學生收費。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="v-fees">
+  <div class="tools"><button id="bCopyF">複製表格（貼到 Excel）</button><span class="note" id="feeNote" style="margin:0"></span></div>
+  <div class="tbl"><table id="tFees" class="stack"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+  <h3 class="sec">各班品項明細</h3>
+  <p class="note">點開可看該班每位學生分攤到哪些品項，方便回覆家長。</p>
+  <div id="brk"></div>
+</section>
+
+<section class="view" id="v-grades">
+  <div class="tools"><button id="bCopyG">複製表格（貼到 Excel）</button></div>
+  <p class="note">支出金額＝分攤到該班的材料費（不含教務處經費）；扣掉國際處調撥後，就是「須由學生負擔」。差額＝學生收費總和 − 須由學生負擔，0 以上代表收費足以支付。</p>
+  <h3 class="sec" style="margin-top:4px">雙語班與留學班支出總和</h3>
+  <div class="tbl"><table id="tDept" class="stack"><thead></thead><tbody></tbody></table></div>
+  <h3 class="sec">各年段明細</h3>
+  <div class="tbl"><table id="tGr" class="stack"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+  <p class="note" id="grNote" style="margin-top:8px"></p>
+</section>
+
+<section class="view" id="v-check">
+  <div class="card"><h3 id="chkH">自動檢查</h3><ul class="chk" id="chk"></ul></div>
+</section>
+
+<div id="bkBox" class="card" hidden style="margin-top:14px">
+  <h3>匯出 Excel 或 PDF</h3>
+  <p class="note" style="font-size:13px;color:var(--ink)">把目前學期的資料存成檔案，可以寄給主管、廠商或列印。內容包含：摘要、各班收費、年段彙總、品項明細、廠商彙整。</p>
+  <div class="tools" style="margin:6px 0 4px"><select id="exScope" aria-label="匯出範圍"><option value="all">目前學期・全部領域</option><option value="area">目前學期・只有目前領域</option></select>
+    <button class="pri" id="bXlsx">匯出 Excel</button><button class="pri" id="bPdf">匯出 PDF</button><span class="note" id="exMsg" style="margin:0"></span></div>
+  <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+  <h3>備份 / 匯入</h3>
+  <p class="note" style="font-size:13px;color:var(--ink)"><b>備份（存一份副本）</b>：按「複製備份」，系統會把全部學期、領域、品項、班級和設定，變成一段長長的文字複製起來。把它貼到記事本存檔，或寄 Email 給自己，就是一份副本。</p>
+  <p class="note" style="font-size:13px;color:var(--ink)"><b>匯入（從副本還原）</b>：資料被改壞或刪錯時，把之前存的那段文字貼進下面的框，按「匯入」，網頁就會變回副本當時的樣子，確認後再按「儲存」。</p>
+  <p class="note" style="font-size:13px;color:var(--ink)"><b>資料檔（換電腦或給同事用）</b>：網站版的「儲存」只存在這台電腦的瀏覽器。要在另一台電腦或給同事使用，按「下載資料檔」存成 .json 檔，對方開網站後按「開啟資料檔」選這個檔案，再按「儲存」即可。</p>
+  <p class="note">平常按「儲存」就已經存好了，備份是額外的保險，建議在學期末或大量修改前做一次。</p>
+  <textarea id="bkTa"></textarea>
+  <div class="tools" style="margin:8px 0 0"><button id="bDlJson">下載資料檔</button><label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">開啟資料檔<input type="file" id="fJson" accept=".json,application/json" hidden></label><button id="bCopyB">複製備份</button><button class="pri" id="bImp">匯入</button><button id="bBkX">關閉</button></div>
+</div>
+</div></main>
+<div class="toast" id="toast" data-k><span id="toastT"></span><button id="toastA" hidden></button><button id="toastU">復原</button></div>
+
+<script type="application/json" id="state" data-k>
+{"rev":18,"cur":"t1152","terms":[{"id":"t1151","name":"1151","data":{"rev":1,"settings":{"buf":10,"rnd":"r1"},"areas":[{"ipPay":"charge","id":"tech","name":"生活科技"}],"classes":[{"id":"b7_tech","name":"雙語 G7","dept":"SP","n":148,"area":"tech"},{"id":"b8_tech","name":"雙語 G8","dept":"SP","n":144,"area":"tech"},{"id":"i7_tech","name":"留學 G7","dept":"IP","n":160,"area":"tech"},{"id":"i10_tech","name":"留學 G8","dept":"IP","n":157,"area":"tech"},{"id":"off_tech","name":"教務處","dept":"OFF","n":0,"area":"tech"}],"items":[{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz1","name":"剪刀","spec":"","qty":24,"unit":"把","price":49.72,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz2","name":"美工刀","spec":"","qty":24,"unit":"個","price":30.3,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz3","name":"錐子","spec":"","qty":24,"unit":"個","price":12,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz4","name":"熱熔膠槍","spec":"","qty":24,"unit":"把","price":294,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz5","name":"捲尺","spec":"","qty":2,"unit":"個","price":73.5,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz6","name":"網球","spec":"","qty":12,"unit":"個","price":22,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz7","name":"膠帶","spec":"","qty":16,"unit":"條","price":8.25,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz8","name":"鐵尺","spec":"","qty":60,"unit":"個","price":40,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz9","name":"膠帶台","spec":"","qty":24,"unit":"個","price":105,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz10","name":"木工膠分裝瓶","spec":"","qty":36,"unit":"個","price":5.97,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz11","name":"焊槍","spec":"","qty":24,"unit":"個","price":178.58,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz12","name":"撥線鉗","spec":"","qty":24,"unit":"個","price":381,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz13","name":"反向鉗","spec":"","qty":24,"unit":"個","price":52.1,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz14","name":"平行夾具","spec":"","qty":48,"unit":"個","price":643,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz15","name":"尖嘴鉗","spec":"","qty":24,"unit":"個","price":110,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz16","name":"方形塑膠盆","spec":"","qty":8,"unit":"個","price":55,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz17","name":"烙鐵頭還原劑","spec":"","qty":1,"unit":"個","price":380,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz18","name":"烙鐵頭清潔劑","spec":"","qty":1,"unit":"個","price":65,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz19","name":"板手","spec":"8*9","qty":12,"unit":"個","price":91.7,"st":2,"order":""},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imwymducz20","name":"星型螺絲起子","spec":"空心H15","qty":15,"unit":"個","price":129.6,"st":2,"order":""},{"area":"tech","tg":["b7_tech","i7_tech"],"sub":null,"alloc":null,"id":"imwynr2ex21","name":"竹籤","spec":"","qty":1,"unit":"包","price":132,"st":2,"order":""},{"area":"tech","tg":["b7_tech","i7_tech"],"sub":null,"alloc":null,"id":"imwynr2ex22","name":"氣球","spec":"","qty":15,"unit":"包","price":102,"st":2,"order":""},{"area":"tech","tg":["b7_tech","i7_tech"],"sub":null,"alloc":null,"id":"imwynr2ex23","name":"橡皮筋","spec":"","qty":2,"unit":"包","price":103,"st":2,"order":""},{"area":"tech","tg":["b7_tech","i7_tech"],"sub":null,"alloc":null,"id":"imwynr2ex24","name":"吸管","spec":"0.6cm","qty":2,"unit":"包","price":120,"st":2,"order":""},{"area":"tech","tg":["b7_tech","i7_tech"],"sub":null,"alloc":null,"id":"imwynr2ex25","name":"吸管","spec":"1.2cm","qty":1,"unit":"包","price":120,"st":2,"order":""},{"area":"tech","tg":["b7_tech","i7_tech"],"sub":null,"alloc":null,"id":"imwynr2ex26","name":"熱熔膠條","spec":"","qty":70,"unit":"條","price":8.07,"st":2,"order":""},{"area":"tech","tg":["b7_tech","i7_tech"],"sub":null,"alloc":null,"id":"imwynr2ex27","name":"木工膠","spec":"","qty":2,"unit":"瓶","price":1500,"st":2,"order":""},{"area":"tech","tg":["b7_tech","i7_tech"],"sub":null,"alloc":null,"id":"imwynr2ex28","name":"砂紙","spec":"#220","qty":30,"unit":"張","price":10,"st":2,"order":""},{"area":"tech","tg":["b7_tech","i7_tech"],"sub":null,"alloc":null,"id":"imwynr2ex29","name":"砂紙","spec":"#100","qty":30,"unit":"張","price":10,"st":2,"order":""},{"area":"tech","tg":["b7_tech","i7_tech"],"sub":null,"alloc":null,"id":"imwynr2ex30","name":"方木條","spec":"8*8mm*9cm","qty":700,"unit":"個","price":20,"st":2,"order":""},{"area":"tech","tg":["b7_tech","i7_tech"],"sub":null,"alloc":null,"id":"imwynr2ex31","name":"冰棒棍","spec":"","qty":2800,"unit":"個","price":0.6,"st":2,"order":""},{"area":"tech","tg":["b7_tech","i7_tech"],"sub":null,"alloc":null,"id":"imwynr2ex32","name":"鴨舌棒","spec":"","qty":1200,"unit":"個","price":0.6,"st":2,"order":""},{"area":"tech","tg":["b7_tech"],"sub":null,"alloc":null,"id":"imwynr2ex33","name":"木圓棒","spec":"","qty":340,"unit":"個","price":25,"st":2,"order":""},{"area":"tech","tg":["b7_tech"],"sub":null,"alloc":null,"id":"imwynr2ex34","name":"夾鏈袋","spec":"10號","qty":500,"unit":"個","price":0.872,"st":2,"order":""},{"area":"tech","tg":["b7_tech","i7_tech"],"sub":null,"alloc":null,"id":"imwynxsy954","name":"方木條","spec":"8*8mm*90cm/10支/組","qty":32,"unit":"組","price":158,"st":2,"order":""},{"area":"tech","tg":["b8_tech","i10_tech"],"sub":null,"alloc":null,"id":"imwyo734455","name":"能源材料組(第9周)","spec":"","qty":340,"unit":"組","price":84,"st":2,"order":""},{"area":"tech","tg":["b8_tech","i10_tech"],"sub":null,"alloc":null,"id":"imwyo734456","name":"光劍材料組(第11周)","spec":"","qty":340,"unit":"組","price":145,"st":2,"order":""},{"area":"tech","tg":["b8_tech","i10_tech"],"sub":null,"alloc":null,"id":"imwyo734557","name":"焊錫","spec":"","qty":72,"unit":"個","price":500,"st":2,"order":""},{"area":"tech","tg":["b8_tech","i10_tech"],"sub":null,"alloc":null,"id":"imwyo734558","name":"吸錫線","spec":"","qty":12,"unit":"個","price":1250,"st":2,"order":""},{"area":"tech","tg":["b8_tech","i10_tech"],"sub":null,"alloc":null,"id":"imwyo734559","name":"AAA電池","spec":"4號/16個/組","qty":4,"unit":"組","price":179,"st":2,"order":""},{"area":"tech","tg":["b8_tech","i10_tech"],"sub":null,"alloc":null,"id":"imwyo734560","name":"四通道遙控車材料組(第16周)","spec":"","qty":325,"unit":"個","price":130,"st":2,"order":""}],"ov":{}}},{"id":"t1152","name":"1152","data":{"rev":1,"settings":{"buf":10,"rnd":"r1"},"areas":[{"ipPay":"alloc","id":"art","name":"美術"},{"ipPay":"charge","id":"tech","name":"生科"},{"ipPay":"charge","id":"amx8q8klv11","name":"表藝"},{"ipPay":"charge","id":"amx8q7u7f0","name":"健教"},{"ipPay":"alloc","id":"home","name":"家政"}],"classes":[{"id":"cmxgy4roi0","area":"art","name":"雙語G7","dept":"SP","n":0},{"id":"b8_art","name":"雙語 G8","dept":"SP","n":144,"area":"art"},{"id":"cmx8dpnh639_art","name":"雙語G12","dept":"SP","n":71,"area":"art"},{"id":"cmx8dpxuq42_art","name":"會考G9","dept":"SP","n":69,"area":"art"},{"id":"cmx8dpjih38_art","name":"留學G7","dept":"IP","n":148,"area":"art"},{"id":"b8_tech","name":"雙語 G8","dept":"SP","n":144,"area":"tech"},{"id":"i10_tech","name":"留學 G8","dept":"IP","n":157,"area":"tech"},{"id":"off_tech","name":"教務處","dept":"OFF","n":0,"area":"tech"},{"id":"cmx8dpjih38_tech","name":"留學G7","dept":"IP","n":148,"area":"tech"},{"id":"cmx8pbazs17_tech","name":"雙語G11","dept":"SP","n":77,"area":"tech"},{"id":"cmx8pbk2818_tech","name":"留學G11","dept":"IP","n":130,"area":"tech"},{"id":"b8_home","name":"雙語 G8","dept":"SP","n":144,"area":"home"},{"id":"i10_home","name":"留學 G8","dept":"IP","n":157,"area":"home"},{"id":"off_home","name":"教務處","dept":"OFF","n":0,"area":"home"},{"id":"cmx8dpjih38_home","name":"留學G7","dept":"IP","n":148,"area":"home"},{"id":"cmx8dpnh639_home","name":"雙語G12","dept":"SP","n":71,"area":"home"},{"id":"cmx8dps6h40_home","name":"留學G12","dept":"IP","n":131,"area":"home"},{"id":"cmx8dpv8241_home","name":"AP課程","dept":"IP","n":9,"area":"home"},{"id":"cmx8dpxuq42_home","name":"會考G9","dept":"SP","n":69,"area":"home"},{"id":"cmx8pbazs17_home","name":"雙語G11","dept":"SP","n":77,"area":"home"},{"id":"cmx8pbk2818_home","name":"留學G11","dept":"IP","n":130,"area":"home"},{"id":"cmx8q7u7g3","area":"amx8q7u7f0","name":"教務處","dept":"OFF","n":0},{"id":"cmx8q7u7g5","area":"amx8q7u7f0","name":"雙語G12","dept":"SP","n":71},{"id":"cmx8q8klv14","area":"amx8q8klv11","name":"教務處","dept":"OFF","n":0},{"id":"cmx8q8klv19","area":"amx8q8klv11","name":"會考G9","dept":"SP","n":69},{"id":"cmxcuosxa16","area":"amx8q7u7f0","name":"雙語G9","dept":"SP","n":141},{"id":"cmxgy5b8y1","area":"art","name":"留學G10","dept":"IP","n":0},{"id":"cmx8dps6h40_art","name":"留學G12","dept":"IP","n":131,"area":"art"},{"id":"cmx8dpv8241_art","name":"AP課程","dept":"IP","n":9,"area":"art"},{"id":"off_art","name":"教務處","dept":"OFF","n":0,"area":"art"}],"items":[{"area":"art","tg":["b8_art","cmx8dpnh639_art","cmx8dps6h40_art","cmx8dpxuq42_art"],"sub":null,"alloc":null,"id":"imx8d5chd4","name":"彩之舞180g防水噴墨厚磅卡紙","spec":"180gsm/A4/50張/包","qty":24,"unit":"包","price":0,"st":3,"order":"J1151210003","vendor":"中華"},{"area":"art","tg":["cmx8dpxuq42_art"],"sub":null,"alloc":null,"id":"imx8d5chd5","name":"3MScotch強力接著劑","spec":"多用途專用 6004","qty":40,"unit":"條","price":"","st":3,"order":"J1151210003","vendor":"史代新"},{"area":"art","tg":["cmx8dpxuq42_art"],"sub":null,"alloc":null,"id":"imx8d5chd6","name":"3D爆米花筆","spec":"【Luxury】韓國限定3D立體 POPCORN PENS 6入組","qty":13,"unit":"組","price":"","st":3,"order":"J1151210003","vendor":"中華"},{"area":"art","tg":["cmx8dpnh639_art","cmx8dps6h40_art","cmx8dpxuq42_art","b8_art"],"sub":null,"alloc":null,"id":"imx8d5chd7","name":"壓克力相框","spec":"A4","qty":20,"unit":"個","price":"","st":3,"order":"J1151210003","vendor":"中華"},{"area":"art","tg":["cmx8dpnh639_art","cmx8dps6h40_art"],"sub":null,"alloc":null,"id":"imx8d5chd8","name":"FUJIFILM Instax Mini白色底片","spec":"","qty":204,"unit":"盒","price":"","st":3,"order":"J1151210003","vendor":"樂吉爾"},{"area":"art","tg":["cmx8dpnh639_art","cmx8dps6h40_art"],"sub":null,"alloc":null,"id":"imx8d5chd9","name":"熱轉印tshirt(白色)","spec":"","qty":403,"unit":"件","price":"","st":3,"order":"J1151210003","vendor":"中華"},{"area":"art","tg":["b8_art"],"sub":null,"alloc":null,"id":"imx8d5chd10","name":"熱轉印筆電墊","spec":"26x20cm(特殊規格)","qty":150,"unit":"張","price":"","st":3,"order":"J1151210003","vendor":"中華"},{"area":"art","tg":["b8_art","cmx8dpnh639_art","cmx8dps6h40_art"],"sub":null,"alloc":null,"id":"imx8d5chd11","name":"熱轉印紙","spec":"厚","qty":1500,"unit":"張","price":"","st":3,"order":"J1151210003","vendor":"中華"},{"area":"art","tg":["cmx8dpxuq42_art"],"sub":null,"alloc":null,"id":"imx8d5chd12","name":"舞台模型材料","spec":"A702","qty":73,"unit":"份","price":"","st":3,"order":"J1151210003","vendor":"中華"},{"area":"art","tg":["cmx8dpxuq42_art"],"sub":null,"alloc":null,"id":"imx8d5chd13","name":"3M Scotch 超強力雙面泡棉膠帶","spec":"24MMx3YD","qty":50,"unit":"條","price":"","st":3,"order":"J1151210003","vendor":"史代新"},{"area":"art","tg":["cmx8dpxuq42_art"],"sub":null,"alloc":null,"id":"imx8d5chd14","name":"3M 保麗龍膠","spec":"100ML","qty":60,"unit":"瓶","price":"","st":3,"order":"J1151210003","vendor":"史代新"},{"area":"art","tg":["cmx8dpxuq42_art","b8_art","cmx8dpnh639_art","cmx8dps6h40_art"],"sub":null,"alloc":null,"id":"imx8d5chd15","name":"UNIPOSCA 壓克力水性筆 極細","spec":"白色","qty":40,"unit":"支","price":"","st":3,"order":"J1151210003","vendor":"星穎"},{"area":"art","tg":["cmx8dpxuq42_art","b8_art","cmx8dpnh639_art","cmx8dps6h40_art"],"sub":null,"alloc":null,"id":"imx8d8xol30","name":"UNIPOSCA 壓克力水性筆 極細","spec":"金色","qty":40,"unit":"支","price":"","st":3,"order":"J1151210003","vOf":"imx8d5chd15","vendor":"星穎"},{"area":"art","tg":["b8_art","cmx8dpnh639_art","cmx8dpxuq42_art","cmx8dps6h40_art"],"sub":null,"alloc":null,"id":"imx8dal8m31","name":"UNIPOSCA 壓克力水性筆 極細","spec":"銀色","qty":40,"unit":"支","price":"","st":3,"order":"J1151210003","vOf":"imx8d5chd15","vendor":"星穎"},{"area":"art","tg":["b8_art","cmx8dpnh639_art","cmx8dpxuq42_art","cmx8dps6h40_art"],"sub":null,"alloc":null,"id":"imx8dayme32","name":"UNIPOSCA 壓克力水性筆 極細","spec":"珊瑚粉","qty":40,"unit":"支","price":"","st":3,"order":"J1151210003","vOf":"imx8d5chd15","vendor":"星穎"},{"area":"art","tg":["b8_art","cmx8dpnh639_art","cmx8dpxuq42_art","cmx8dps6h40_art"],"sub":null,"alloc":null,"id":"imx8db5fq33","name":"UNIPOSCA 壓克力水性筆 極細","spec":"柔合紫","qty":40,"unit":"支","price":"","st":3,"order":"J1151210003","vOf":"imx8d5chd15","vendor":"星穎"},{"area":"art","tg":["b8_art"],"sub":null,"alloc":null,"id":"imx8d5chd20","name":"新韓透明水彩顏料12CC","spec":"401白色","qty":40,"unit":"條","price":"","st":3,"order":"J1151210003","vendor":"星穎"},{"area":"art","tg":["cmx8dpxuq42_art"],"sub":null,"alloc":null,"id":"imx8d5chd21","name":"智能感應LED燈管","spec":"10cm/銀","qty":72,"unit":"條","price":"","st":3,"order":"J1151210003","vendor":"中華"},{"area":"art","tg":["cmx8dpjih38_art"],"sub":null,"alloc":null,"id":"imx8d5chd22","name":"光色造型材料","spec":"卡典西德貼","qty":180,"unit":"組","price":"","st":3,"order":"J1151210003","vendor":"中華"},{"area":"art","tg":["cmx8dpjih38_art","cmx8dps6h40_art","cmx8dpv8241_art","cmxgy5b8y1"],"sub":null,"alloc":null,"id":"imx8d5chd23","name":"德國輝柏超淨事務橡皮擦-小","spec":"","qty":200,"unit":"個","price":"","st":3,"order":"J1151210003","vendor":"星穎"},{"area":"art","tg":["cmx8dpjih38_art","cmx8dpv8241_art","cmx8dps6h40_art","cmxgy5b8y1"],"sub":null,"alloc":null,"id":"imx8d5chd24","name":"德國輝柏學生版單支色鉛筆","spec":"黑色#199","qty":50,"unit":"支","price":"","st":3,"order":"J1151210003","vendor":"星穎"},{"area":"art","tg":["cmx8dpjih38_art","cmx8dps6h40_art","cmx8dpv8241_art"],"sub":null,"alloc":null,"id":"imx8dc0p234","name":"德國輝伯學生版單支色鉛筆","spec":" 淺藍#447","qty":50,"unit":"支","price":"","st":3,"order":"J1151210003","vOf":"imx8d5chd24","vendor":"星穎"},{"area":"art","tg":["cmx8dpjih38_art","cmx8dps6h40_art","cmx8dpv8241_art"],"sub":null,"alloc":null,"id":"imx8dc8mf35","name":"德國輝伯學生版單支色鉛筆","spec":" 紅色#426","qty":50,"unit":"支","price":"","st":3,"order":"J1151210003","vOf":"imx8d5chd24","vendor":"星穎"},{"area":"art","tg":["cmx8dpv8241_art"],"sub":null,"alloc":null,"id":"imx8d5chd25","name":"【EDINBURGH 愛丁堡】水晶桿尼龍筆 【平頭】","spec":" E029/3#","qty":15,"unit":"支","price":"","st":3,"order":"J1151210003","vendor":"星穎"},{"area":"art","tg":["cmx8dpv8241_art"],"sub":null,"alloc":null,"id":"imx8dd04w36","name":"【EDINBURGH 愛丁堡】水晶桿尼龍筆 【平頭】","spec":" E029/6#","qty":15,"unit":"支","price":"","st":3,"order":"J1151210003","vOf":"imx8d5chd25","vendor":"星穎"},{"area":"art","tg":["cmx8dpv8241_art"],"sub":null,"alloc":null,"id":"imx8dd2ag37","name":"【EDINBURGH 愛丁堡】水晶桿尼龍筆 【平頭】","spec":" E029/9#","qty":15,"unit":"支","price":"","st":3,"order":"J1151210003","vOf":"imx8d5chd25","vendor":"星穎"},{"area":"art","tg":["cmx8dpv8241_art"],"sub":null,"alloc":null,"id":"imx8d5chd26","name":"美國Liquitex麗可得 High Gloss Varnish 壓克力超亮光/高光澤凡尼斯","spec":"237ml","qty":2,"unit":"罐","price":"","st":3,"order":"J1151210003","vendor":"星穎"},{"area":"art","tg":["cmx8dps6h40_art","cmx8dpjih38_art","cmx8dpv8241_art","cmxgy5b8y1"],"sub":null,"alloc":null,"id":"imx8d5chd27","name":"POSCA丙烯奇異筆","spec":"細字經典15色","qty":15,"unit":"盒","price":"","st":3,"order":"J1151210003","vendor":"星穎"},{"area":"art","tg":["cmx8dpjih38_art","cmx8dps6h40_art","cmx8dpv8241_art","cmxgy5b8y1"],"sub":null,"alloc":null,"id":"imx8d5chd28","name":"A3磁性展示貼","spec":"銀色A3","qty":30,"unit":"個","price":"","st":3,"order":"J1151210003","vendor":"中華"},{"area":"art","tg":["cmx8dpjih38_art","cmx8dps6h40_art","cmx8dpv8241_art","cmxgy5b8y1"],"sub":null,"alloc":null,"id":"imx8d5chd29","name":"3M背膠軟磁鐵條","spec":"長2mｘ厚1.5mmｘ寬20mm","qty":30,"unit":"捲","price":"","st":3,"order":"J1151210003","vendor":"史代新"},{"area":"tech","tg":["cmx8dpjih38_tech"],"sub":null,"alloc":null,"id":"imx8mybbr0","name":"木圓棒","spec":"長度20cm 直徑6mm","qty":340,"unit":"根","price":"","st":3,"order":"J1151210002","vendor":"木百貨"},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imx8mybbr1","name":"MATRIX R4 任務賽事核心套組 #MA321","spec":"MA321","qty":12,"unit":"組","price":10000,"st":0,"order":"","vendor":"貝登堡"},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imx8mybbr2","name":"MATRIX WRO 創新套組V2 #MAFI900","spec":"MAFI900V2","qty":2,"unit":"組","price":20000,"st":0,"order":"","vendor":"貝登堡"},{"area":"tech","tg":["off_tech"],"sub":null,"alloc":null,"id":"imx8mybbr3","name":"斜口鉗","spec":"115mm","qty":24,"unit":"支","price":80,"st":3,"order":"J1151210002","vendor":"新叡"},{"area":"tech","tg":["b8_tech","i10_tech"],"sub":null,"alloc":null,"id":"imx8mybbr4","name":"Arduino板","spec":"UNO R3(含傳輸線)","qty":30,"unit":"片","price":"","st":3,"order":"J1151210002","vendor":"新叡"},{"area":"tech","tg":["b8_tech","i10_tech"],"sub":null,"alloc":null,"id":"imx8mybbr5","name":"麵包板","spec":"400孔85x55mm","qty":30,"unit":"片","price":"","st":3,"order":"J1151210002","vendor":"新叡"},{"area":"tech","tg":["b8_tech","i10_tech"],"sub":null,"alloc":null,"id":"imx8mybbr6","name":"LED燈","spec":"5mm紅","qty":60,"unit":"支","price":"","st":3,"order":"J1151210002","vendor":"新叡"},{"area":"tech","tg":["b8_tech","i10_tech"],"sub":null,"alloc":null,"id":"imx8mytl415","name":"LED燈","spec":"5mm黃","qty":60,"unit":"支","price":"","st":3,"order":"J1151210002","vendor":"新叡","vOf":"imx8mybbr6"},{"area":"tech","tg":["b8_tech","i10_tech"],"sub":null,"alloc":null,"id":"imx8myvns16","name":"LED燈","spec":"5mm綠","qty":60,"unit":"支","price":"","st":3,"order":"J1151210002","vendor":"新叡","vOf":"imx8mybbr6"},{"area":"tech","tg":["b8_tech","i10_tech"],"sub":null,"alloc":null,"id":"imx8mybbr7","name":"Arduino板 8×8 LED顯示器","spec":"MAX7219附針腳","qty":30,"unit":"個","price":"","st":3,"order":"J1151210002","vendor":"新叡"},{"area":"tech","tg":["b8_tech","i10_tech"],"sub":null,"alloc":null,"id":"imx8mybbr8","name":"杜邦線","spec":"公母15cm","qty":300,"unit":"根","price":"","st":3,"order":"J1151210002","vendor":"新叡"},{"area":"tech","tg":["b8_tech","i10_tech"],"sub":null,"alloc":null,"id":"imx8mybbr9","name":"杜邦線","spec":"公公15cm","qty":300,"unit":"根","price":"","st":3,"order":"J1151210002","vendor":"新叡"},{"area":"tech","tg":["cmx8pbazs17_tech","cmx8pbk2818_tech"],"sub":null,"alloc":null,"id":"imx8mybbr10","name":"杜邦線","spec":"母母15cm","qty":300,"unit":"根","price":"","st":3,"order":"J1151210002","vendor":"新叡"},{"area":"tech","tg":["cmx8pbazs17_tech","cmx8pbk2818_tech"],"sub":null,"alloc":null,"id":"imx8mybbr11","name":"ESP32","spec":"DevKit V1，30-pin 版本","qty":180,"unit":"片","price":"","st":3,"order":"J1151210002","vendor":"新叡"},{"area":"tech","tg":["cmx8pbazs17_tech","cmx8pbk2818_tech"],"sub":null,"alloc":null,"id":"imx8mybbr12","name":"LED燈條","spec":"WS2812B、5V；WS2812B 60珠/公尺 裸板","qty":80,"unit":"公尺","price":"","st":3,"order":"J1151210002","vendor":"新叡"},{"area":"tech","tg":["cmx8pbazs17_tech","cmx8pbk2818_tech"],"sub":null,"alloc":null,"id":"imx8mybbr13","name":"傳輸線","spec":"Type A 轉 Type C","qty":180,"unit":"條","price":"","st":3,"order":"J1151210002","vendor":"新叡"},{"area":"tech","tg":["cmx8pbazs17_tech","cmx8pbk2818_tech"],"sub":null,"alloc":null,"id":"imx8mybbr14","name":"3mm 透明 壓克力","spec":"45*60cm","qty":180,"unit":"片","price":"","st":3,"order":"J1151210002","vendor":"木百貨"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8q8v6323","name":"醫療級石膏繃帶","spec":"3吋或4吋","qty":36,"unit":"個","price":30,"st":0,"order":"","vendor":"杏笙醫療"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8q8v6324","name":"凡士林","spec":"50ML","qty":2,"unit":"罐","price":150,"st":0,"order":"","vendor":"杏笙醫療"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8q8v6325","name":"壓克力顏料","spec":"金色/500ml","qty":2,"unit":"罐","price":"","st":3,"order":"J1151216001","vendor":"中華"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8q91n629","name":"壓克力顏料","spec":"銀色/500ml","qty":2,"unit":"罐","price":"","st":3,"order":"J1151216001","vendor":"中華","vOf":"imx8q8v6325"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8q96rn30","name":"壓克力顏料","spec":"黑色/500ml","qty":1,"unit":"罐","price":"","st":3,"order":"J1151216001","vendor":"中華","vOf":"imx8q8v6325"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8q994b31","name":"壓克力顏料","spec":"白色/500ml","qty":1,"unit":"罐","price":"","st":3,"order":"J1151216001","vendor":"中華","vOf":"imx8q8v6325"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8qa4ij32","name":"壓克力顏料","spec":"紅/500ml","qty":1,"unit":"罐","price":"","st":3,"order":"J1151216001","vendor":"中華","vOf":"imx8q8v6325"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8qa5jv33","name":"壓克力顏料","spec":"檸檬黃/500ml","qty":1,"unit":"罐","price":"","st":3,"order":"J1151216001","vendor":"中華","vOf":"imx8q8v6325"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8qa61v34","name":"壓克力顏料","spec":"寶藍/500ml","qty":1,"unit":"罐","price":"","st":3,"order":"J1151216001","vendor":"中華","vOf":"imx8q8v6325"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8qgtmb35","name":"壓克力顏料","spec":"森林綠/500ml","qty":1,"unit":"罐","price":"","st":3,"order":"J1151216001","vendor":"中華","vOf":"imx8q8v6325"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8qh1bf36","name":"壓克力顏料","spec":"紫色/500ml","qty":1,"unit":"罐","price":"","st":3,"order":"J1151216001","vendor":"中華","vOf":"imx8q8v6325"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8qh20z37","name":"壓克力顏料","spec":"桃紅/500ml","qty":1,"unit":"罐","price":"","st":3,"order":"J1151216001","vendor":"中華","vOf":"imx8q8v6325"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8q8v6326","name":"水彩筆","spec":"飛龍牌/平8號","qty":80,"unit":"支","price":"","st":3,"order":"J1151216001","vendor":"中華"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8qi8kl38","name":"水彩筆","spec":"飛龍牌/圓0號","qty":80,"unit":"支","price":"","st":3,"order":"J1151216001","vendor":"中華","vOf":"imx8q8v6326"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8q8v6327","name":"鬆緊帶","spec":"0.6CM(黑)/10公尺","qty":5,"unit":"個","price":"","st":3,"order":"J1151216001","vendor":"中華"},{"area":"amx8q8klv11","tg":["cmx8q8klv19"],"sub":null,"alloc":null,"id":"imx8q8v6328","name":"調色盤","spec":"多功能調色盤-白","qty":80,"unit":"個","price":"","st":3,"order":"J1151216001","vendor":"中華"},{"area":"amx8q7u7f0","tg":["cmxcuosxa16"],"sub":null,"alloc":null,"id":"imxcukabb8","name":"傳統食補料理包","spec":"四神湯料理包100g","qty":6,"unit":"包","price":"","st":0,"order":"","vendor":""},{"area":"amx8q7u7f0","tg":["cmx8q7u7g3"],"sub":null,"alloc":null,"id":"imxcukabb9","name":"人體軀幹模型","spec":"45cm可拆卸（規格待確認）","qty":1,"unit":"組","price":3210,"st":0,"order":"","vendor":""},{"area":"amx8q7u7f0","tg":["cmx8q7u7g3"],"sub":null,"alloc":null,"id":"imxcukabb10","name":"眼球解剖模型","spec":"4D MASTER 眼球626006","qty":1,"unit":"組","price":949,"st":0,"order":"","vendor":""},{"area":"amx8q7u7f0","tg":["cmx8q7u7g3"],"sub":null,"alloc":null,"id":"imxcukabb11","name":"人體器官模型","spec":"4D MASTER 心臟26052","qty":1,"unit":"組","price":850,"st":0,"order":"","vendor":""},{"area":"amx8q7u7f0","tg":["cmx8q7u7g3"],"sub":null,"alloc":null,"id":"imxcukabb12","name":"牙齒模型","spec":"口腔／刷牙教學模型","qty":1,"unit":"組","price":200,"st":0,"order":"","vendor":""},{"area":"amx8q7u7f0","tg":["cmx8q7u7g5"],"sub":null,"alloc":null,"id":"imxcukabb13","name":"彈性繃帶","spec":"3吋","qty":30,"unit":"捲","price":"","st":3,"order":"","vendor":"杏笙醫療"},{"area":"amx8q7u7f0","tg":["cmx8q7u7g3"],"sub":null,"alloc":null,"id":"imxcukabb14","name":"三角巾","spec":"教學用三角巾","qty":30,"unit":"條","price":32,"st":3,"order":"","vendor":"杏笙醫療"},{"area":"amx8q7u7f0","tg":["cmx8q7u7g3"],"sub":null,"alloc":null,"id":"imxcukabb15","name":"練習用止血帶","spec":"藍色教學訓練用","qty":6,"unit":"條","price":800,"st":3,"order":"","vendor":"杏笙醫療"}],"ov":{}}},{"id":"t1161","name":"1161","data":{"rev":1,"settings":{"buf":10,"rnd":"r1"},"areas":[{"ipPay":"alloc","id":"art","name":"美術"},{"ipPay":"charge","id":"tech","name":"生科"},{"ipPay":"alloc","id":"home","name":"家政"}],"classes":[{"id":"b7_art","name":"雙語 G7","dept":"SP","n":148,"area":"art"},{"id":"b8_art","name":"雙語 G8","dept":"SP","n":144,"area":"art"},{"id":"i7_art","name":"留學 G7","dept":"IP","n":160,"area":"art"},{"id":"i10_art","name":"留學 G8","dept":"IP","n":151,"area":"art"},{"id":"off_art","name":"教務處","dept":"OFF","n":0,"area":"art"},{"id":"b7_tech","name":"雙語 G7","dept":"SP","n":148,"area":"tech"},{"id":"b8_tech","name":"雙語 G8","dept":"SP","n":144,"area":"tech"},{"id":"i7_tech","name":"留學 G7","dept":"IP","n":160,"area":"tech"},{"id":"i10_tech","name":"留學 G8","dept":"IP","n":151,"area":"tech"},{"id":"off_tech","name":"教務處","dept":"OFF","n":0,"area":"tech"},{"id":"b7_home","name":"雙語 G7","dept":"SP","n":148,"area":"home"},{"id":"b8_home","name":"雙語 G8","dept":"SP","n":144,"area":"home"},{"id":"i7_home","name":"留學 G7","dept":"IP","n":160,"area":"home"},{"id":"i10_home","name":"留學 G8","dept":"IP","n":151,"area":"home"},{"id":"off_home","name":"教務處","dept":"OFF","n":0,"area":"home"}],"items":[],"ov":{}}}]}
+</script>
+
+<script data-k>
+{
+const PRISTINE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => (v === null || v === '' || v === undefined || isNaN(+v)) ? null : +v;
+const f0 = n => n == null || !isFinite(n) ? '—' : Math.round(n).toLocaleString('zh-TW');
+const f1 = n => !isFinite(n) ? '—' : (Math.round(n * 10) / 10).toLocaleString('zh-TW', {maximumFractionDigits: 1});
+let uid = 0; const nid = p => p + Date.now().toString(36) + (uid++);
+const TABS = ['items', 'vendors', 'classes', 'fees', 'grades', 'check'];
+
+/* ---------- 狀態 ---------- */
+const STN = ['待購買', '已下單', '已到貨', '已請購'], SO = [0, 3, 1, 2], SC = ['var(--acc)', 'var(--ip)', 'var(--ok)', 'var(--ipb)'];
+const ck = c => c.dept + '|' + String(c.name || '').replace(/\s+/g, '').toUpperCase();
+const norm = r => {
+  let areas = Array.isArray(r.areas) && r.areas.length ? r.areas : [{id: 'art', name: '美術'}, {id: 'tech', name: '生活科技'}, {id: 'home', name: '家政'}];
+  areas = areas.map(a => Object.assign({ipPay: /生活科技|生科/.test(a.name) ? 'charge' : 'alloc'}, a));
+  let classes = (r.classes || []).map(c => Array.isArray(c) ? {id: c[0], name: c[1], dept: c[2], n: c[3], ov: c[4]} : Object.assign({}, c));
+  const items = (r.items || []).map(x => Object.assign({area: areas[0].id, tg: [], sub: null, alloc: null}, x));
+  const ov = Object.assign({}, r.ov || {});
+  classes.forEach(c => { if (c.ov != null && c.ov !== '' && ov[ck(c)] == null) ov[ck(c)] = +c.ov; delete c.ov; });
+  if (classes.some(c => !c.area)) { /* 舊資料：班級共用 → 每個領域各一份 */
+    const base = classes.filter(c => !c.area), out = classes.filter(c => c.area), map = {};
+    areas.forEach(a => base.forEach(c => { const id = c.id + '_' + a.id; out.push(Object.assign({}, c, {id, area: a.id})); map[a.id + '|' + c.id] = id; }));
+    items.forEach(it => it.tg = it.tg.map(id => map[it.area + '|' + id] || id)); classes = out; }
+  return {rev: r.rev || 1, settings: r.settings || {buf: 10, rnd: 'r1'}, areas, classes, items, ov};
+};
+const clsOf = aid => S.classes.filter(c => c.area === aid);
+const normDB = r => { r = r || {};
+  if (Array.isArray(r.terms) && r.terms.length) return {rev: r.rev || 1, cur: r.cur, terms: r.terms.map(t => ({id: t.id || nid('t'), name: t.name || '學期', data: norm(t.data || {})}))};
+  const d = norm(r); return {rev: d.rev, cur: 't1', terms: [{id: 't1', name: '1151', data: d}]}; };
+let DB = normDB(JSON.parse($('#state').textContent)), dirty = false;
+/* 獨立網站版：「儲存」的資料存在這台電腦的瀏覽器，開啟時優先讀取 */
+const SITE_KEY = 'schoolSupplyCost:site';
+try { const sv = JSON.parse(localStorage.getItem(SITE_KEY) || 'null'); if (sv && sv.db) DB = normDB(sv.db); } catch (e) {}
+const LS = 'shareFee:main';
+try { const d = JSON.parse(localStorage.getItem(LS) || 'null'); if (d && d.base === DB.rev && d.db) { DB = normDB(d.db); dirty = true; } } catch (e) {}
+/* 找出這台電腦上所有未儲存的草稿（含舊版網址留下的），讓使用者選擇還原 */
+const CAND = [];
+try { const cur0 = JSON.stringify(DB.terms);
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k || !k.startsWith('shareFee:') || k.endsWith(':term')) continue;
+    try { const d = JSON.parse(localStorage.getItem(k)); const db = d && (d.db || d.data); if (!db) continue; const nd = normDB(db); if (JSON.stringify(nd.terms) === cur0) continue;
+      CAND.push({k, db, at: d.at || null, n: nd.terms.reduce((t, x) => t + x.data.items.length, 0), nd}); } catch (x) {} } } catch (e) {}
+CAND.sort((a, b) => (b.at || 0) - (a.at || 0) || b.n - a.n);
+let TERM = (() => { let t = null; try { t = localStorage.getItem(LS + ':term'); } catch (e) {} return DB.terms.some(x => x.id === t) ? t : DB.terms.some(x => x.id === DB.cur) ? DB.cur : DB.terms[DB.terms.length - 1].id; })();
+const termObj = () => DB.terms.find(t => t.id === TERM) || DB.terms[0];
+let S = termObj().data;
+let AREA = 'all', TAB = 'items';
+const areaOf = id => S.areas.find(a => a.id === id);
+const areaName = id => (areaOf(id) || {}).name || '未分類';
+const modeOf = id => (areaOf(id) || {}).ipPay === 'charge' ? 'charge' : 'alloc';
+const inScope = it => AREA === 'all' || it.area === AREA;
+const ipLabel = id => modeOf(id) === 'charge' ? '留學班負擔' : '調撥金額';
+
+/* ---------- 計算 ---------- */
+function rnd(v) { const m = S.settings.rnd; return m === 'c10' ? Math.ceil(v / 10 - 1e-9) * 10 : m === 'r10' ? Math.round(v / 10) * 10 : Math.round(v); }
+let C = {}, G = {};
+function itemCalc(it, cm) {
+  const auto = (+it.price || 0) * (+it.qty || 0), sub = num(it.sub) ?? auto, mode = modeOf(it.area);
+  const tg = it.tg.filter(id => cm[id]), offs = tg.filter(id => cm[id].dept === 'OFF'), isOff = offs.length > 0;
+  let nSP = 0, nIP = 0; if (!isOff) tg.forEach(id => cm[id].dept === 'IP' ? nIP += +cm[id].n || 0 : nSP += +cm[id].n || 0);
+  const dept = !tg.length ? '—' : isOff ? '教室設備' : (tg.some(id => cm[id].dept === 'SP') && tg.some(id => cm[id].dept === 'IP')) ? 'SP+IP' : cm[tg[0]].dept;
+  const autoI = !tg.length || isOff ? 0 : dept === 'IP' ? sub : dept === 'SP' ? 0 : (nSP + nIP ? Math.round(sub * nIP / (nSP + nIP)) : 0);
+  const ipPart = isOff ? 0 : autoI, o = isOff ? sub : 0;
+  return {it, auto, sub, autoI, ipPart, mode, a: mode === 'alloc' ? ipPart : 0, ipb: mode === 'charge' ? ipPart : 0, o, dept, nSP, nIP,
+    perSP: nSP ? (sub - ipPart - o) / nSP : 0, perIP: nIP ? ipPart / nIP : 0, tg, offs, mixed: isOff && tg.length > offs.length};
+}
+function agg(aid) {
+  const xs = C.items.filter(x => aid === 'all' || x.it.area === aid), cls = {};
+  S.classes.forEach(c => cls[c.id] = {charge: 0, alloc: 0, off: 0, lines: []});
+  let tot = 0, ip = 0, ipb = 0, off = 0;
+  xs.forEach(x => {
+    if (x.offs.length) x.offs.forEach(id => { const per = x.sub / x.offs.length; cls[id].off += per; cls[id].lines.push({it: x.it, per, kind: 'off'}); });
+    else x.tg.forEach(id => { const k = cls[id];
+      if (C.cm[id].dept === 'IP') { const kind = x.mode === 'charge' ? 'charge' : 'alloc'; k[kind] += x.perIP; k.lines.push({it: x.it, per: x.perIP, kind}); }
+      else { k.charge += x.perSP; k.lines.push({it: x.it, per: x.perSP, kind: 'charge'}); } });
+    tot += x.sub; ip += x.a; ipb += x.ipb; off += x.o;
+  });
+  let feeSP = 0, feeIP = 0; const m = new Map();
+  (aid === 'all' ? S.classes : clsOf(aid)).forEach(c => { const key = aid === 'all' ? ck(c) : c.id, k = cls[c.id];
+    const r = m.get(key) || {key, name: c.name, dept: c.dept, n: 0, ns: [], ids: [], charge: 0, alloc: 0, off: 0, lines: [], byArea: {}};
+    r.ids.push(c.id); r.ns.push(+c.n || 0); r.n = Math.max(r.n, +c.n || 0); r.charge += k.charge; r.alloc += k.alloc; r.off += k.off; r.lines.push(...k.lines);
+    r.byArea[c.area] = (r.byArea[c.area] || 0) + k.charge + k.alloc; m.set(key, r); });
+  const rows = [...m.values()];
+  rows.forEach(r => { const stu = r.dept !== 'OFF', o = aid === 'all' ? num(S.ov[r.key]) : null;
+    r.share = r.charge + r.alloc; r.calcFee = stu && r.charge > 0 ? rnd(r.charge * (1 + (+S.settings.buf || 0) / 100)) : 0;
+    r.ovSet = stu && o != null; r.fee = stu ? (r.ovSet ? o : r.calcFee) : 0;
+    r.feeTotal = r.fee * r.n; r.allocTotal = r.alloc * r.n; r.offTotal = r.off; r.cost = stu ? r.share * r.n : r.off;
+    if (r.dept === 'SP') feeSP += r.feeTotal; else if (r.dept === 'IP') feeIP += r.feeTotal; });
+  return {xs, cls, rows, tot, ip, ipb, off, sp: tot - ip - ipb - off, feeSP, feeIP};
+}
+function calc() {
+  const cm = Object.fromEntries(S.classes.map(c => [c.id, c]));
+  C = {cm, items: S.items.map(it => itemCalc(it, cm))};
+  G = {all: agg('all')}; S.areas.forEach(a => G[a.id] = agg(a.id));
+}
+const cur = () => G[AREA] || G.all;
+
+/* ---------- 頂部 ---------- */
+function renderTop() {
+  const g = cur(), all = AREA === 'all', m = all ? '' : modeOf(AREA), buf = +S.settings.buf || 0;
+  $('#terms').innerHTML = '<span class="lb">學期</span>' + DB.terms.map(t => `<button data-t="${esc(t.id)}" class="${t.id === TERM ? 'on' : ''}">${esc(t.name)}<small>${t.data.items.length} 項</small></button>`).join('') + '<button class="add" id="tAdd">＋ 新增學期</button>' + (DB.terms.length > 1 ? `<button class="add" id="tDel" title="刪除目前選取的學期">− 刪除 ${esc(termObj().name)} 學期</button>` : '');
+  $('#areas').innerHTML = [{id: 'all', name: '全部'}, ...S.areas].map(a => { const x = G[a.id] || {xs: [], tot: 0};
+    return `<a href="#${esc(a.id)}-${TAB}" data-a="${esc(a.id)}" draggable="false" ${a.id === 'all' ? '' : 'data-drag="1"'} class="${a.id === AREA ? 'on' : ''}">${esc(a.name)}<small>${x.xs.length} 項・${f0(x.tot)}</small></a>`; }).join('') + `<a class="mg" href="#" id="apOpen" role="button">${$('#areaPanel').hidden ? '＋ 管理領域' : '收起管理'}</a>`;
+  $('#apH').textContent = `管理領域（${termObj().name} 學期）`;
+  const R = [['', `材料總額（${termObj().name}・${all ? '全部領域' : areaName(AREA)}）`, g.tot, true],
+    ['ip', '國際處調撥（留學班）', g.ip, all || m === 'alloc'], ['off', '教務處經費（教室設備）', g.off, true],
+    ['', '雙語班負擔(SP)', g.sp, true], ['ipb', '留學班負擔(IP)', g.ipb, all || m === 'charge'],
+    ['fee', `雙語班(SP)預計收費總額（加收 ${buf}%）`, g.feeSP, true], ['fee', `留學班(IP)預計收費總額（加收 ${buf}%）`, g.feeIP, all || m === 'charge']];
+  $('#reads').innerHTML = R.filter(r => r[3]).map(r => `<div class="rd ${r[0]}"><span>${esc(r[1])}</span><b>${f0(r[2])}</b></div>`).join('');
+  const segs = [['a', '國際處調撥', g.ip, 'var(--ip)'], ['c', '教務處經費', g.off, 'var(--off)'], ['b', '雙語班負擔(SP)', g.sp, 'var(--sp)'], ['d', '留學班負擔(IP)', g.ipb, 'var(--ipb)']].filter(s => s[2] > 0.5 || (s[0] === 'b'));
+  $('#bar').innerHTML = segs.map(s => `<i class="${s[0]}" style="width:${g.tot ? s[2] / g.tot * 100 : 0}%"></i>`).join('');
+  $('#ticks').innerHTML = segs.map(s => `<span><i style="background:${s[3]}"></i>${s[1]} ${f1(g.tot ? s[2] / g.tot * 100 : 0)}%</span>`).join('');
+  $$('#nav a').forEach(a => { a.href = `#${AREA}-${a.dataset.t}`; a.classList.toggle('on', a.dataset.t === TAB); });
+  const st = $('#st'); st.textContent = dirty ? '有尚未儲存的變更' : '已儲存'; st.classList.toggle('dirty', dirty);
+}
+/* 領域分頁拖曳排序（滑鼠、觸控皆可） */
+let pd = null, noClick = false;
+const chipAt = (x, y) => { const el = document.elementFromPoint(x, y); return el && el.closest('#areas a[data-drag]'); };
+$('#areas').addEventListener('pointerdown', e => { const a = e.target.closest('a[data-drag]'); if (!a || e.button > 0) return; pd = {id: a.dataset.a, x: e.clientX, y: e.clientY, on: false, el: a, pid: e.pointerId}; });
+$('#areas').addEventListener('pointermove', e => { if (!pd) return;
+  if (!pd.on && Math.hypot(e.clientX - pd.x, e.clientY - pd.y) > 8) { pd.on = true; pd.el.classList.add('drag'); try { pd.el.setPointerCapture(pd.pid); } catch (x) {} }
+  if (!pd.on) return; e.preventDefault(); const t = chipAt(e.clientX, e.clientY);
+  $$('#areas a.over').forEach(x => x.classList.remove('over')); if (t && t.dataset.a !== pd.id) t.classList.add('over'); });
+const endDrag = e => { if (!pd) return; const d = pd; pd = null; $$('#areas a').forEach(x => x.classList.remove('over', 'drag'));
+  if (!d.on || !e || e.type === 'pointercancel') return; noClick = true; setTimeout(() => noClick = false, 300);
+  const t = chipAt(e.clientX, e.clientY); if (!t) return;
+  const from = S.areas.findIndex(x => x.id === d.id), to = S.areas.findIndex(x => x.id === t.dataset.a);
+  if (from < 0 || to < 0 || from === to) return; const [m] = S.areas.splice(from, 1); S.areas.splice(to, 0, m); renderClasses(); touch(); toast(`已把「${m.name}」移到第 ${to + 1} 個`, true); };
+$('#areas').addEventListener('pointerup', endDrag); $('#areas').addEventListener('pointercancel', endDrag);
+$('#areas').addEventListener('click', e => { if (noClick) { e.preventDefault(); e.stopPropagation(); } }, true);
+$('#areas').addEventListener('dragstart', e => e.preventDefault());
+
+/* ---------- 品項 ---------- */
+const DL = d => ({SP: '雙語班', IP: '留學班', 'SP+IP': '雙語班+留學班', '—': '未選對象'})[d] || d;
+const tagCls = d => d === 'SP+IP' ? 'SPIP' : d === '—' ? 'none' : d === '教室設備' ? 'OFF' : d;
+function pickHTML(it) {
+  const g = d => clsOf(it.area).filter(c => c.dept === d).map(c => `<label><input type="checkbox" data-c="${esc(c.id)}" ${it.tg.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}${d === 'OFF' ? '' : `（${esc(c.n)}人）`}</label>`).join('');
+  const off = clsOf(it.area).some(c => c.dept === 'OFF') ? `<h4>教室設備（處室經費，不向學生收費）</h4>${g('OFF')}` : '';
+  const ipH = modeOf(it.area) === 'charge' ? '留學班（向學生收費）' : '留學班（國際處調撥）';
+  return `<details class="pick"><summary></summary><div class="pop"><h4>雙語班（向學生收費）</h4>${g('SP')}<h4>${ipH}</h4>${g('IP')}${off}<div class="qk"><button class="sm" data-q="SP">全部雙語班</button><button class="sm" data-q="IP">全部留學班</button><button class="sm" data-q="ALL">全部班級</button><button class="sm" data-q="">清除</button></div></div></details>`;
+}
+const fld = (cls, l, f, v, extra = '') => `<label class="fl g-${cls}" data-l="${l}"><input data-f="${f}" value="${esc(v ?? '')}" aria-label="${l}" ${extra}></label>`;
+function renderItems() {
+  classOpts();
+  const items = S.items.filter(inScope), all = AREA === 'all';
+  $('#allNote').hidden = !all; $('#bAdd').disabled = all; $('#bPasteT').disabled = all; if (all) $('#pasteBox').hidden = true;
+  $('#itemNote').textContent = all ? '' : `小計的灰色數字是單價×數量自動計算；直接輸入即改為手動（橘色），清空就恢復自動。本領域留學班費用：${modeOf(AREA) === 'charge' ? '向留學班學生收費' : '由國際處調撥'}。`;
+  const hd = `<div class="hd"><span></span><span>#</span><span>品項<br>收費對象</span><span>規格<br>學部</span><span style="text-align:right">數量<br>狀態・單號</span><span>單位</span><span style="text-align:right">單價</span><span style="text-align:right">小計<br>廠商</span><span></span></div>`;
+  $('#list').innerHTML = hd + (items.length ? items.map((it, i) => { const isV = it.vOf && S.items.some(x => x.id === it.vOf); return `<div class="row ${+it.st === 2 ? 'arrived' : ''} ${isV ? 'var' : ''}" data-id="${esc(it.id)}">
+    <span class="g-sel"><input type="checkbox" class="sel" aria-label="選取" ${SEL.has(it.id) ? 'checked' : ''}></span><span class="g-no">${isV ? '↳' : i + 1}</span>
+    ${fld('name', '品項', 'name', it.name, 'placeholder="品項名稱"')}${fld('spec', isV ? '顏色／款式' : '規格', 'spec', it.spec, `placeholder="${isV ? '顏色／款式' : '規格'}"`)}
+    ${fld('qty', '數量', 'qty', it.qty, 'type="number" step="any" class="num"')}${fld('unit', '單位', 'unit', it.unit)}
+    ${fld('price', '單價', 'price', it.price, 'type="number" step="any" class="num"')}${fld('sub', '小計', 'sub', it.sub, 'type="number" step="any" class="num"')}
+    <button class="del g-del" title="刪除" aria-label="刪除品項">×</button>
+    <div class="g-tg">${pickHTML(it)}${it.tgText ? `<span class="per">原文：${esc(it.tgText)}</span>` : ''}</div>
+    <div class="g-dept">${all ? `<span class="atag">${esc(areaName(it.area))}</span>` : ''}<span class="d-tag"></span><button class="addv" title="新增同品項的不同顏色或款式">＋ 新增款式</button><span class="per d-per"></span><span class="vsum"></span></div>
+    <label class="fl g-order" data-l="購買狀態"><select class="st-sel s${+it.st || 0}" data-f="st" aria-label="購買狀態">${SO.map(v => `<option value="${v}" ${(+it.st || 0) === v ? 'selected' : ''}>${STN[v]}</option>`).join('')}</select><input data-f="order" value="${esc(it.order ?? '')}" placeholder="單號" aria-label="單號"></label>
+    ${fld('vendor', '廠商', 'vendor', it.vendor, 'placeholder="廠商"')}
+  </div>`; }).join('') : `<div class="empty">${all ? '還沒有品項，請點上方領域分頁開始新增。' : `「${esc(areaName(AREA))}」還沒有品項，按「＋ 新增品項」或「從 Excel 貼上」開始。`}</div>`) + '<div class="foot" id="foot"></div>';
+  refresh();
+}
+function refreshItems() {
+  const byId = Object.fromEntries(C.items.map(x => [x.it.id, x]));
+  $$('#list .row').forEach(r => { const x = byId[r.dataset.id]; if (!x) return;
+    const s = r.querySelector('[data-f=sub]'), off = x.dept === '教室設備';
+    s.placeholder = f0(x.auto); s.classList.toggle('man', num(x.it.sub) != null);
+    r.querySelector('.d-tag').innerHTML = `<span class="tag ${tagCls(x.dept)}">${esc(DL(x.dept))}</span>`;
+    r.querySelector('.d-per').textContent = off ? '教務處經費支出' : [x.nSP ? `雙語班每人 ${f1(x.perSP)}` : '', x.nIP ? `留學班每人 ${f1(x.perIP)}${x.mode === 'alloc' ? '（國際處調撥）' : ''}` : ''].filter(Boolean).join('・');
+    const vs = S.items.filter(y => y.vOf === x.it.id);
+    r.querySelector('.vsum').textContent = vs.length ? `共 ${vs.length + 1} 款・合計 ${f0([x.it, ...vs].reduce((t, y) => t + (+y.qty || 0), 0))} ${x.it.unit || ''}・小計 ${f0([x.it, ...vs].reduce((t, y) => t + (byId[y.id] ? byId[y.id].sub : 0), 0))}` : '';
+    const names = x.tg.map(id => C.cm[id].name);
+    r.querySelector('summary').textContent = names.length ? names.join('、') + (off ? '' : `（${x.nSP + x.nIP}人）`) : '＋ 選擇收費對象';
+  });
+  const g = cur();
+  $('#foot').innerHTML = `<span>共 <b>${g.xs.length}</b> 項</span><span>小計 <b>${f0(g.tot)}</b></span>${g.ip ? `<span>國際處調撥 <b>${f0(g.ip)}</b></span>` : ''}${g.off ? `<span>教務處經費 <b>${f0(g.off)}</b></span>` : ''}<span>雙語班負擔(SP) <b>${f0(g.sp)}</b></span>${g.ipb ? `<span>留學班負擔(IP) <b>${f0(g.ipb)}</b></span>` : ''}`;
+  const cnt = [0, 0, 0, 0], amt = [0, 0, 0, 0]; g.xs.forEach(x => { const st = +x.it.st || 0; cnt[st]++; amt[st] += x.sub; });
+  const nAll = g.xs.length || 1, tAll = g.tot || 1;
+  $('#prog').innerHTML = g.xs.length ? `<span>到貨進度 <b>${cnt[2]} / ${g.xs.length}</b> 項（${f1(cnt[2] / nAll * 100)}%）</span><span class="pb"><i style="width:${amt[2] / tAll * 100}%;background:var(--ok)"></i><i style="width:${amt[1] / tAll * 100}%;background:var(--ip)"></i><i style="width:${amt[3] / tAll * 100}%;background:var(--ipb)"></i><i style="width:${amt[0] / tAll * 100}%;background:var(--acc)"></i></span><span>已到貨 <b>${f0(amt[2])}</b></span><span>已下單 <b>${cnt[1]}</b> 項・<b>${f0(amt[1])}</b></span><span style="color:var(--ipb)">已請購 <b style="color:inherit">${cnt[3]}</b> 項・<b>${f0(amt[3])}</b></span><span style="color:var(--acc)">待購買 <b style="color:inherit">${cnt[0]}</b> 項・<b>${f0(amt[0])}</b></span>` : '';
+  renderOrd();
+  filter();
+}
+function renderOrd() {
+  const m = new Map(); cur().xs.forEach(x => { const o = String(x.it.order || '').trim(); if (!o) return; const e = m.get(o) || {o, n: 0, tot: 0, c: [0, 0, 0, 0], v: new Set()}; if (x.it.vendor) e.v.add(x.it.vendor); e.n++; e.tot += x.sub; e.c[+x.it.st || 0]++; m.set(o, e); });
+  const rows = [...m.values()].sort((a, b) => a.o.localeCompare(b.o)); $('#ordBox').hidden = !rows.length;
+  $('#tOrd tbody').innerHTML = rows.map(e => { const one = e.c.findIndex(v => v === e.n);
+    const now = one >= 0 ? `<span style="color:${SC[one]};font-weight:700">全部${STN[one]}</span>` : SO.map(i => e.c[i] ? `${STN[i]} ${e.c[i]}` : '').filter(Boolean).join('・');
+    return `<tr data-o="${esc(e.o)}"><td data-l="單號"><b>${esc(e.o)}</b></td><td data-l="廠商">${esc([...e.v].join('、') || '—')}</td><td class="n" data-l="項數">${e.n}</td><td class="n" data-l="金額">${f0(e.tot)}</td><td data-l="目前狀態">${now}</td><td class="n" data-l="整單標記"><span class="ob">${[2, 1, 3, 0].map(i => `<button class="b${i} ${one === i ? 'on' : ''}" data-ost="${i}">${STN[i]}</button>`).join('')}</span></td></tr>`; }).join('');
+}
+function markOrder(o, st) { let n = 0; S.items.forEach(x => { if (String(x.order || '').trim() === o && (+x.st || 0) !== st) { x.st = st; n++; } }); if (!n) return; renderItems(); touch(); toast(`單號 ${o} 的 ${n} 項已標記為「${STN[st]}」`, true); }
+$('#tOrd').addEventListener('click', e => { const b = e.target.closest('[data-ost]'); if (!b) return; markOrder(b.closest('tr').dataset.o, +b.dataset.ost); });
+function classOpts() { const v = $('#fq').value;
+  const seen = new Map(); (AREA === 'all' ? S.classes : clsOf(AREA)).forEach(c => { if (!seen.has(ck(c))) seen.set(ck(c), c.name); });
+  $('#fq').innerHTML = '<option value="">全部班級</option>' + [...seen].map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('');
+  $('#fq').value = seen.has(v) ? v : ''; }
+function filter() {
+  const q = $('#fq').value, d = $('#fd').value, fs = $('#fs').value, byId = Object.fromEntries(C.items.map(x => [x.it.id, x]));
+  $$('#list .row').forEach(r => { const x = byId[r.dataset.id]; const st = +x.it.st || 0; r.hidden = (q && !x.tg.some(id => C.cm[id] && ck(C.cm[id]) === q)) || (d && x.dept !== d) || (fs !== '' && (fs === 'x' ? st === 2 : st !== +fs)); });
+  selUI();
+}
+const findIt = r => S.items.find(i => i.id === r.dataset.id);
+$('#list').addEventListener('input', e => {
+  const f = e.target.dataset.f; if (!f) return; const it = findIt(e.target.closest('.row')), v = e.target.value;
+  it[f] = ['qty', 'price'].includes(f) ? (v === '' ? '' : +v) : ['sub', 'alloc'].includes(f) ? (v === '' ? null : +v) : v; touch('i' + it.id + f);
+});
+$('#list').addEventListener('change', e => {
+  const t = e.target, r = t.closest('.row'); if (!r) return; const it = findIt(r);
+  if (t.classList.contains('sel')) { t.checked ? SEL.add(it.id) : SEL.delete(it.id); selUI(); return; }
+  if (t.dataset.f === 'st') { it.st = +t.value; t.className = 'st-sel s' + it.st; r.classList.toggle('arrived', it.st === 2); touch();
+    const o = String(it.order || '').trim(), rest = o ? S.items.filter(x => x !== it && String(x.order || '').trim() === o && (+x.st || 0) !== it.st).length : 0;
+    if (rest) { const st = it.st; toast(`單號 ${o} 還有 ${rest} 項不是「${STN[st]}」`, false, ['整單一起標記', () => markOrder(o, st)]); }
+    return; }
+  if (!t.dataset.c) return; const c = t.dataset.c, isOff = id => (C.cm[id] || {}).dept === 'OFF';
+  it.tg = t.checked ? [...new Set([...it.tg.filter(x => isOff(x) === isOff(c)), c])] : it.tg.filter(x => x !== c);
+  r.querySelectorAll('[data-c]').forEach(b => b.checked = it.tg.includes(b.dataset.c)); touch();
+});
+$('#list').addEventListener('click', e => {
+  const r = e.target.closest('.row'); if (!r) return; const q = e.target.dataset.q;
+  if (q !== undefined) { e.preventDefault(); const it = findIt(r);
+    it.tg = clsOf(it.area).filter(c => q === 'ALL' ? c.dept !== 'OFF' : c.dept === q).map(c => c.id);
+    r.querySelectorAll('[data-c]').forEach(b => b.checked = it.tg.includes(b.dataset.c)); touch(); }
+  if (e.target.classList.contains('del')) { const it = findIt(r); delItems([it.id], `已刪除「${it.name || '未命名'}」${it.spec ? `（${it.spec}）` : ''}`); }
+  if (e.target.classList.contains('addv')) addVariant(findIt(r));
+});
+document.addEventListener('click', e => $$('details.pick[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
+$('#fq').onchange = filter; $('#fs').onchange = filter; $('#fd').onchange = filter;
+const blank = () => ({id: nid('i'), area: AREA, name: '', spec: '', qty: '', unit: '', price: '', st: 0, order: '', vendor: '', tg: [], sub: null, alloc: null});
+$('#bAdd').onclick = () => { if (AREA === 'all') return; S.items.push(blank()); $('#fq').value = ''; $('#fd').value = ''; renderItems(); touch(); const r = $('#list .row:last-of-type input[data-f=name]'); if (r) { r.focus(); r.scrollIntoView({block: 'center'}); } };
+
+function addVariant(it) {
+  const root = it.vOf && S.items.some(x => x.id === it.vOf) ? it.vOf : it.id;
+  let pos = S.items.findIndex(x => x.id === root); while (pos + 1 < S.items.length && S.items[pos + 1].vOf === root) pos++;
+  const v = {id: nid('i'), area: it.area, name: it.name, spec: '', qty: '', unit: it.unit, price: it.price, st: 0, order: it.order || '', vendor: it.vendor || '', tg: it.tg.slice(), sub: null, alloc: null, vOf: root};
+  S.items.splice(pos + 1, 0, v); $('#fs').value = ''; renderItems(); touch();
+  const inp = document.querySelector(`#list .row[data-id="${v.id}"] [data-f=spec]`); if (inp) { inp.focus(); inp.scrollIntoView({block: 'center'}); }
+  toast(`已新增「${it.name || '未命名'}」的另一款式，請填顏色／款式與數量`, true);
+}
+/* ---------- 選取、刪除 ---------- */
+const SEL = new Set(); let tmr;
+let toastFn = null;
+function toast(t, canUndo, act) { $('#toastT').textContent = t; $('#toastU').hidden = !canUndo; toastFn = act ? act[1] : null; $('#toastA').hidden = !act; if (act) $('#toastA').textContent = act[0]; $('#toast').classList.add('on'); clearTimeout(tmr); tmr = setTimeout(() => $('#toast').classList.remove('on'), 6000); }
+$('#toastU').onclick = () => { doUndo(); $('#toast').classList.remove('on'); };
+$('#toastA').onclick = () => { const f = toastFn; toastFn = null; $('#toast').classList.remove('on'); if (f) f(); };
+function delItems(ids, msg) { const set = new Set(ids); S.items = S.items.filter(x => !set.has(x.id)); ids.forEach(id => SEL.delete(id)); renderItems(); touch(); toast(msg, true); }
+function selUI() {
+  [...SEL].forEach(id => { if (!S.items.some(x => x.id === id && inScope(x))) SEL.delete(id); });
+  $$('#list .row').forEach(r => { const on = SEL.has(r.dataset.id); r.classList.toggle('on', on); r.querySelector('.sel').checked = on; });
+  const vis = $$('#list .row:not([hidden])'), n = vis.filter(r => SEL.has(r.dataset.id)).length, a = $('#selAll');
+  a.checked = !!vis.length && n === vis.length; a.indeterminate = n > 0 && n < vis.length;
+  $('#bMark').disabled = !SEL.size; $('#bMark').options[0].textContent = SEL.size ? `選取 ${SEL.size} 項標記為…` : '選取標記為…';
+  const b = $('#bDelSel'); armOff(b); b.disabled = !SEL.size; b.textContent = SEL.size ? `刪除選取（${SEL.size}）` : '刪除選取';
+  const d = $('#bDelAll'); armOff(d); d.disabled = !S.items.filter(inScope).length; d.textContent = AREA === 'all' ? '全部刪除' : '刪除本領域全部';
+}
+const armT = new WeakMap();
+function armOff(b) { clearTimeout(armT.get(b)); b.classList.remove('danger'); delete b.dataset.arm; }
+function arm(b, txt, go) { if (b.dataset.arm) { armOff(b); go(); return; } const old = b.textContent; b.dataset.arm = 1; b.classList.add('danger'); b.textContent = txt; armT.set(b, setTimeout(() => { armOff(b); b.textContent = old; }, 4000)); }
+$('#bMark').onchange = e => { const v = e.target.value; if (v === '') return; const n = SEL.size; S.items.forEach(x => { if (SEL.has(x.id)) x.st = +v; }); e.target.value = ''; renderItems(); touch(); toast(`已把 ${n} 項標記為「${STN[+v]}」`, true); };
+$('#selAll').onchange = e => { $$('#list .row:not([hidden])').forEach(r => e.target.checked ? SEL.add(r.dataset.id) : SEL.delete(r.dataset.id)); selUI(); };
+$('#bDelSel').onclick = e => arm(e.currentTarget, `再按一次刪除 ${SEL.size} 項`, () => delItems([...SEL], `已刪除 ${SEL.size} 個品項`));
+$('#bDelAll').onclick = e => { const ids = S.items.filter(inScope).map(x => x.id); arm(e.currentTarget, `再按一次刪除 ${ids.length} 項`, () => delItems(ids, `已刪除${AREA === 'all' ? '全部' : `「${areaName(AREA)}」的`} ${ids.length} 個品項`)); };
+
+/* ---------- Excel 匯入 ---------- */
+function parseTSV(t) {
+  const rows = [[]]; let c = '', q = false;
+  for (let i = 0; i < t.length; i++) { const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { c += '"'; i++; } else q = false; } else c += ch; }
+    else if (ch === '"' && c === '') q = true;
+    else if (ch === '\t') { rows[rows.length - 1].push(c); c = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && t[i + 1] === '\n') i++; rows[rows.length - 1].push(c); c = ''; rows.push([]); }
+    else c += ch; }
+  rows[rows.length - 1].push(c);
+  return rows.map(r => r.map(x => x.trim())).filter(r => r.some(x => x));
+}
+const DW = ['雙語', '留學', '會考', 'SP', 'IP'];
+function guessTargets(text) {
+  const out = new Set(); let prev = []; const all = clsOf(AREA);
+  const toks = c => c.name.replace(/(G\d+)/g, ' $1 ').split(/\s+/).filter(Boolean), gradeOf = c => (c.name.match(/G\d+/) || [])[0];
+  String(text || '').split(/[、；;\n]/).map(x => x.trim()).filter(Boolean).forEach(seg => {
+    if (/全部|全校/.test(seg) && !/IP|SP/.test(seg)) { all.filter(c => c.dept !== 'OFF' && !/課|選修/.test(c.name)).forEach(c => out.add(c.id)); return; }
+    if (/全\s*IP/.test(seg)) { all.filter(c => c.dept === 'IP').forEach(c => out.add(c.id)); return; }
+    if (/全\s*SP/.test(seg)) { all.filter(c => c.dept === 'SP').forEach(c => out.add(c.id)); return; }
+    let gr = seg.match(/G\d+/g) || []; if (!gr.length) gr = prev; else prev = gr;
+    const special = all.filter(c => { const ex = toks(c).filter(t => !/^G\d+$/.test(t) && !DW.includes(t)); const g = gradeOf(c); return ex.length && ex.every(t => seg.includes(t.slice(0, 4))) && (!g || gr.includes(g)); });
+    if (special.length) { special.forEach(c => out.add(c.id)); return; }
+    const hint = /IP|留學/.test(seg) ? 'IP' : /雙語|SP/.test(seg) ? '雙語' : /會考/.test(seg) ? '會考' : '';
+    all.forEach(c => { const g = gradeOf(c); if (!g || !gr.includes(g) || toks(c).some(t => !/^G\d+$/.test(t) && !DW.includes(t))) return;
+      if (hint === 'IP' ? c.dept === 'IP' : hint ? c.name.includes(hint) : true) out.add(c.id); });
+  });
+  return [...out];
+}
+function fromExcel(text) {
+  const rows = parseTSV(text); if (!rows.length) return [];
+  const hi = rows.findIndex(r => r.includes('品項')); let col;
+  const toN = v => { const x = String(v ?? '').replace(/[,$\s元]/g, ''); return x === '' || isNaN(+x) ? '' : +x; };
+  if (hi >= 0) { const h = rows[hi], ix = (...n) => { for (const k of n) { const i = h.indexOf(k); if (i >= 0) return i; } return -1; };
+    col = {name: ix('品項'), spec: ix('規格'), qty: ix('數量', '數量需求'), unit: ix('單位'), price: ix('單價'), sub: ix('小計'), st: ix('購買狀態', '狀態', '到貨'), order: ix('單號', '請購單號'), vendor: ix('廠商', '供應商'), tg: ix('收費對象'), dep: ix('學部', '收費名單')};
+  } else col = {name: 0, spec: 1, qty: 2, unit: 3, price: 4, sub: -1, st: -1, order: 6, vendor: 7, tg: 5, dep: -1};
+  return rows.slice(hi + 1).filter(r => (r[col.name] || '').trim()).map(r => { const g = k => col[k] >= 0 ? (r[col[k]] ?? '') : '';
+    const it = Object.assign(blank(), {name: g('name').replace(/\s+/g, ' '), spec: g('spec').replace(/\s+/g, ' '), qty: toN(g('qty')), unit: g('unit'), price: toN(g('price')), order: g('order'), vendor: g('vendor')}); const sv = g('st'); it.st = /到貨|完成|已收/.test(sv) ? 2 : /請購/.test(sv) ? 3 : /下單|已購|訂購/.test(sv) ? 1 : 0;
+    const sub = toN(g('sub')); if (sub !== '' && Math.abs(sub - (+it.qty || 0) * (+it.price || 0)) >= 1) it.sub = sub;
+    const tt = g('tg'); if (tt) { it.tgText = tt; it.tg = guessTargets(tt); }
+    if (!it.tg.length && /教室設備|教務處/.test(g('dep') + tt)) it.tg = clsOf(AREA).filter(c => c.dept === 'OFF').slice(0, 1).map(c => c.id);
+    return it; });
+}
+function doPaste(replace) {
+  if (AREA === 'all') return;
+  const list = fromExcel($('#pasteTa').value);
+  if (!list.length) { $('#pasteInfo').textContent = '沒有讀到品項。請確認有複製到「品項」那一欄，或含標題列一起複製。'; return; }
+  if (replace) S.items = S.items.filter(x => !inScope(x)); S.items.push(...list);
+  const miss = list.filter(i => !i.tg.length).length;
+  $('#pasteTa').value = ''; $('#pasteInfo').textContent = ''; $('#pasteBox').hidden = true; $('#fq').value = ''; $('#fd').value = '';
+  renderItems(); touch();
+  toast(`已匯入 ${list.length} 個品項到「${areaName(AREA)}」` + (miss ? `，${miss} 項沒對應到班級，請補勾收費對象` : '，請確認收費對象') + '，記得按「儲存」', true);
+}
+$('#bPasteT').onclick = () => { if (AREA === 'all') return; $('#pasteBox').hidden = false; $('#pasteH').textContent = `從 Excel 批次貼上到「${areaName(AREA)}」`; $('#bPasteR').textContent = `匯入並取代「${areaName(AREA)}」的品項`; $('#pasteTa').focus(); };
+$('#bPasteX').onclick = () => $('#pasteBox').hidden = true;
+$('#bPaste').onclick = () => doPaste(false); $('#bPasteR').onclick = () => doPaste(true);
+
+/* ---------- 班級與領域 ---------- */
+function renderClasses() {
+  const all = AREA === 'all'; $('#clsTools').hidden = all;
+  if (all) {
+    $('#clsH').textContent = `全部領域的班級（${termObj().name} 學期）`;
+    $('#clsNote').textContent = '各領域的班級各自獨立；要新增、刪除或修改人數，請點上方的領域分頁。這裡可設定全部領域合計的「實收覆寫」。';
+    const m = new Map(); S.classes.forEach(c => { const k = ck(c), e = m.get(k) || {k, name: c.name, dept: c.dept, per: []}; e.per.push(`${areaName(c.area)} ${c.dept === 'OFF' ? '' : (+c.n || 0) + '人'}`.trim()); m.set(k, e); });
+    $('#tCls thead').innerHTML = '<tr><th>班級／收費群組</th><th>學部</th><th>使用的領域・人數</th><th class="n">實收覆寫（每人）</th></tr>';
+    $('#tCls tbody').innerHTML = [...m.values()].map(e => `<tr><td data-l="班級">${esc(e.name)}</td><td data-l="學部">${e.dept === 'OFF' ? '處室經費' : DL(e.dept)}</td><td data-l="領域・人數">${esc(e.per.join('、'))}</td>
+      <td data-l="實收覆寫"><input data-ov="${esc(e.k)}" type="number" min="0" value="${esc(S.ov[e.k] ?? '')}" style="text-align:right;max-width:110px" ${e.dept === 'OFF' ? 'disabled placeholder="不收費"' : 'placeholder="用計算值"'}></td></tr>`).join('');
+  } else {
+    $('#clsH').textContent = `「${areaName(AREA)}」的班級與人數（${termObj().name} 學期）`;
+    $('#clsNote').textContent = `這裡的新增、刪除與人數只影響「${areaName(AREA)}」，不會動到其他領域。按住左側 ⠿ 上下拖曳，可調整班級順序。`;
+    $('#cpFrom').innerHTML = '<option value="">從其他領域複製班級…</option>' + S.areas.filter(a => a.id !== AREA).map(a => `<option value="${esc(a.id)}">${esc(a.name)}（${clsOf(a.id).length} 班）</option>`).join('');
+    $('#tCls thead').innerHTML = '<tr><th></th><th>班級／收費群組</th><th>學部</th><th class="n">人數</th><th></th></tr>';
+    $('#tCls tbody').innerHTML = clsOf(AREA).map(c => { const of = c.dept === 'OFF';
+      return `<tr data-id="${esc(c.id)}"><td class="dh" data-l="" title="按住拖曳調整順序" aria-label="拖曳調整順序">⠿</td><td data-l="班級"><input data-f="name" value="${esc(c.name)}"></td>
+      <td data-l="學部"><select data-f="dept"><option value="SP" ${c.dept === 'SP' ? 'selected' : ''}>雙語班</option><option value="IP" ${c.dept === 'IP' ? 'selected' : ''}>留學班</option><option value="OFF" ${of ? 'selected' : ''}>處室經費（教室設備）</option></select></td>
+      <td data-l="人數"><input data-f="n" type="number" min="0" value="${of ? '' : esc(c.n)}" style="text-align:right;max-width:90px" ${of ? 'disabled placeholder="免填"' : ''}></td>
+      <td><button class="del" aria-label="刪除班級">×</button></td></tr>`; }).join('') || '<tr><td colspan="5">這個領域還沒有班級，按「＋ 新增班級」或從其他領域複製。</td></tr>';
+  }
+  $('#termEd').innerHTML = DB.terms.map(t => `<div class="mini" data-id="${esc(t.id)}" style="grid-template-columns:minmax(0,1fr) auto auto"><input value="${esc(t.name)}" aria-label="學期名稱"><span class="note" style="margin:0">${t.data.items.length} 項${t.id === TERM ? '・目前' : ''}</span><button class="del" aria-label="刪除學期">×</button></div>`).join('');
+  $('#areaEd').innerHTML = S.areas.map((a, i) => `<div class="mini" data-id="${esc(a.id)}"><input data-f="aname" value="${esc(a.name)}" aria-label="領域名稱">
+    <select data-f="ipPay" aria-label="留學班費用"><option value="alloc" ${a.ipPay !== 'charge' ? 'selected' : ''}>留學班：國際處調撥</option><option value="charge" ${a.ipPay === 'charge' ? 'selected' : ''}>留學班：向學生收費</option></select>
+<button class="del" aria-label="刪除領域">×</button></div>`).join('');
+  $('#sBuf').value = S.settings.buf; $('#sRnd').value = S.settings.rnd;
+}
+$('#tCls').addEventListener('input', e => { const t = e.target;
+  if (t.dataset.ov) { const v = t.value; if (v === '') delete S.ov[t.dataset.ov]; else S.ov[t.dataset.ov] = +v; touch('ov' + t.dataset.ov); return; }
+  const f = t.dataset.f; if (!f) return; const c = S.classes.find(x => x.id === t.closest('tr').dataset.id), v = t.value;
+  c[f] = f === 'n' ? (v === '' ? 0 : +v) : v;
+  if (f === 'dept') { renderClasses(); renderItems(); } touch(f === 'dept' ? '' : 'c' + c.id + f); });
+$('#tCls').addEventListener('click', e => { const b = e.target; if (!b.classList.contains('del')) return; const id = b.closest('tr').dataset.id, c = S.classes.find(x => x.id === id);
+  const used = S.items.filter(i => i.tg.includes(id)).length;
+  const go = () => { S.classes = S.classes.filter(x => x.id !== id); S.items.forEach(i => i.tg = i.tg.filter(x => x !== id)); renderClasses(); renderItems(); touch(); };
+  if (!used) return go(); toast(`「${c.name}」有 ${used} 個品項使用，再按一次「確定？」才刪除`); arm(b, '確定？', go); });
+/* 班級拖曳排序 */
+let cd = null;
+$('#tCls').addEventListener('pointerdown', e => { const h = e.target.closest('td.dh'); if (!h) return; e.preventDefault(); const tr = h.closest('tr'); cd = {id: tr.dataset.id, tr}; tr.classList.add('drag'); try { h.setPointerCapture(e.pointerId); } catch (x) {} });
+$('#tCls').addEventListener('pointermove', e => { if (!cd) return; e.preventDefault(); $$('#tCls tr.over-t,#tCls tr.over-b').forEach(x => x.classList.remove('over-t', 'over-b'));
+  const el = document.elementFromPoint(e.clientX, e.clientY), tr = el && el.closest('#tCls tbody tr[data-id]'); if (!tr || tr === cd.tr) { cd.to = null; return; }
+  const r = tr.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2; tr.classList.add(after ? 'over-b' : 'over-t'); cd.to = {id: tr.dataset.id, after}; });
+const endCd = () => { if (!cd) return; const d = cd; cd = null; $$('#tCls tr').forEach(x => x.classList.remove('drag', 'over-t', 'over-b')); if (!d.to) return;
+  const from = S.classes.findIndex(c => c.id === d.id); if (from < 0) return; const [m] = S.classes.splice(from, 1);
+  const to = S.classes.findIndex(c => c.id === d.to.id); if (to < 0) { S.classes.splice(from, 0, m); return; } S.classes.splice(to + (d.to.after ? 1 : 0), 0, m);
+  renderClasses(); renderItems(); touch(); toast(`已調整「${m.name}」的順序`, true); };
+$('#tCls').addEventListener('pointerup', endCd); $('#tCls').addEventListener('pointercancel', () => { if (cd) { $$('#tCls tr').forEach(x => x.classList.remove('drag', 'over-t', 'over-b')); cd = null; } });
+$('#bAddC').onclick = () => { if (AREA === 'all') return; S.classes.push({id: nid('c'), area: AREA, name: '新班級', dept: 'SP', n: 0}); renderClasses(); renderItems(); touch(); $('#tCls tbody tr:last-child input').select(); };
+function copyClasses(from, to) { const have = new Set(clsOf(to).map(ck)); let n = 0; clsOf(from).forEach(c => { if (have.has(ck(c))) return; S.classes.push({id: nid('c'), area: to, name: c.name, dept: c.dept, n: c.n}); n++; }); return n; }
+$('#bCpFrom').onclick = () => { const f = $('#cpFrom').value; if (!f) return toast('請先選擇要從哪個領域複製'); const n = copyClasses(f, AREA); renderClasses(); renderItems(); touch(); toast(n ? `已從「${areaName(f)}」複製 ${n} 個班級（同名的不重複）` : '沒有需要複製的班級（都已存在）', !!n); };
+$('#areaEd').addEventListener('input', e => { const a = S.areas.find(x => x.id === e.target.closest('.mini').dataset.id); if (e.target.dataset.f === 'aname') { a.name = e.target.value; touch('a' + a.id); } });
+$('#areaEd').addEventListener('change', e => { if (e.target.dataset.f !== 'ipPay') return; const a = S.areas.find(x => x.id === e.target.closest('.mini').dataset.id); a.ipPay = e.target.value; renderItems(); touch(); toast(`「${a.name}」的留學班費用改為${a.ipPay === 'charge' ? '向學生收費' : '國際處調撥'}`); });
+$('#areaEd').addEventListener('click', e => { const b = e.target, row = b.closest('.mini'); if (!row) return; const id = row.dataset.id, i = S.areas.findIndex(x => x.id === id), a = S.areas[i];
+  if (!b.classList.contains('del')) return;
+  const used = S.items.filter(x => x.area === id).length;
+  const go = () => { S.areas = S.areas.filter(x => x.id !== id); const to = (S.areas[0] || {}).id || '';
+    const mapC = cid => { const c = S.classes.find(x => x.id === cid); if (!c || !to) return cid; let t = clsOf(to).find(x => ck(x) === ck(c)); if (!t) { t = {id: nid('c'), area: to, name: c.name, dept: c.dept, n: c.n}; S.classes.push(t); } return t.id; };
+    S.items.forEach(x => { if (x.area === id) { x.area = to; x.tg = x.tg.map(mapC); } }); S.classes = S.classes.filter(c => c.area !== id); if (AREA === id) AREA = 'all'; renderClasses(); renderItems(); touch(); toast(used ? `已刪除「${a.name}」，${used} 個品項移到「${areaName(to)}」` : `已刪除「${a.name}」`, true); };
+  if (!used) return go(); toast(`「${a.name}」有 ${used} 個品項，再按一次刪除，品項會移到其他領域`); arm(b, '確定？', go); });
+function addArea() { const name = $('#newArea').value.trim(); if (!name) { $('#newArea').focus(); return toast('請先輸入新領域的名稱'); }
+  if (S.areas.some(a => a.name === name)) return toast(`已經有「${name}」領域`);
+  const a = {id: nid('a'), name, ipPay: $('#newPay').value}; const src = AREA !== 'all' ? AREA : (S.areas[0] || {}).id; S.areas.push(a); if (src) copyClasses(src, a.id); $('#newArea').value = ''; renderClasses(); touch();
+  location.hash = `${a.id}-items`; toast(`已新增「${name}」領域，並切換到這個分頁`, true); }
+$('#bAddA').onclick = addArea; $('#newArea').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addArea(); } };
+$('#areas').addEventListener('click', e => { if (!e.target.closest('#apOpen')) return; e.preventDefault(); const p = $('#areaPanel'); p.hidden = !p.hidden; renderTop(); if (!p.hidden) { $('#apH').textContent = `管理領域（${termObj().name} 學期）`; $('#newArea').focus(); } });
+$('#apX').onclick = () => { $('#areaPanel').hidden = true; renderTop(); };
+$('#sBuf').oninput = e => { S.settings.buf = e.target.value === '' ? 0 : +e.target.value; touch('buf'); };
+$('#sRnd').onchange = e => { S.settings.rnd = e.target.value; touch(); };
+
+/* ---------- 各班收費 ---------- */
+function renderFees() {
+  const g = cur(), all = AREA === 'all', areas = all && S.areas.length > 1 ? S.areas : [];
+  const heads = ['班級', '人數', ...areas.map(a => a.name), all ? '每人材料費合計' : '每人材料費', '每人收費', '向學生收費總額', '國際處調撥', '教務處經費'];
+  $('#tFees thead').innerHTML = '<tr>' + heads.map((h, i) => `<th class="${i ? 'n' : ''}">${esc(h)}</th>`).join('') + '</tr>';
+  let n = 0, ft = 0, at = 0, ot = 0;
+  $('#tFees tbody').innerHTML = g.rows.map(k => { const c = k, of = c.dept === 'OFF', ov = k.ovSet; if (!of) n += +c.n || 0; ft += k.feeTotal; at += k.allocTotal; ot += k.offTotal;
+    const feeCell = of ? '不收費' : k.fee ? f0(k.fee) + (ov ? `<span class="small">計算 ${f0(k.calcFee)}</span>` : '') + (k.alloc ? `<span class="small">另國際處調撥每人 ${f1(k.alloc)}</span>` : '') : (k.alloc ? '國際處調撥' : '—');
+    return '<tr>' + [`<td class="cname" data-l="班級">${esc(c.name)}<span class="tag ${c.dept}">${of ? '教室設備' : DL(c.dept)}</span></td>`, `<td class="n" data-l="人數">${of ? '—' : f0(c.n) + (new Set(c.ns).size > 1 ? '<span class="small" style="color:var(--warn)">各領域人數不同</span>' : '')}</td>`,
+      ...areas.map(a => `<td class="n" data-l="${esc(a.name)}">${of ? '—' : c.byArea[a.id] == null ? '' : f1(c.byArea[a.id])}</td>`),
+      `<td class="n" data-l="${esc(heads[2 + areas.length])}">${of ? '—' : f1(k.share)}</td>`,
+      `<td class="n" data-l="每人收費" ${ov ? 'style="color:var(--acc);font-weight:700"' : ''}>${feeCell}</td>`,
+      `<td class="n" data-l="向學生收費總額">${of ? '—' : f0(k.feeTotal)}</td>`, `<td class="n" data-l="國際處調撥">${k.allocTotal ? f0(k.allocTotal) : '—'}</td>`, `<td class="n" data-l="教務處經費">${of ? f0(k.offTotal) : '—'}</td>`].join('') + '</tr>'; }).join('');
+  $('#tFees tfoot').innerHTML = `<tr><td data-l="">合計</td><td class="n" data-l="人數">${f0(n)}</td>${areas.map(() => '<td></td>').join('')}<td></td><td></td><td class="n" data-l="向學生收費總額">${f0(ft)}</td><td class="n" data-l="國際處調撥">${f0(at)}</td><td class="n" data-l="教務處經費">${f0(ot)}</td></tr>`;
+  $('#feeNote').textContent = all ? `加收 ${+S.settings.buf || 0}% 後進位；實收覆寫只在「全部」生效。` : `只計「${areaName(AREA)}」的品項；實際收費以「全部」為準。`;
+  const kindT = {charge: '', alloc: '（國際處調撥）', off: ''};
+  $('#brk').innerHTML = g.rows.map(k => { const c = k, of = c.dept === 'OFF';
+    return `<details class="brk"><summary>${esc(c.name)}（${k.lines.length} 項，${of ? `共 ${f0(k.off)} 元，由經費支出` : `每人材料費 ${f1(k.share)} 元`}）</summary><div class="tbl"><table class="stack"><thead><tr>${all ? '<th>領域</th>' : ''}<th>品項</th><th>規格</th><th>購買狀態</th><th class="n">${of ? '金額' : '每人分攤'}</th></tr></thead><tbody>${
+      k.lines.map(l => `<tr>${all ? `<td data-l="領域">${esc(areaName(l.it.area))}</td>` : ''}<td data-l="品項">${esc(l.it.name)}${kindT[l.kind] ? `<span class="small">${kindT[l.kind]}</span>` : ''}</td><td data-l="規格">${esc(l.it.spec)}</td><td data-l="購買狀態">${STN[+l.it.st || 0]}${l.it.order ? `<span class="small">${esc(l.it.order)}</span>` : ''}</td><td class="n" data-l="${of ? '金額' : '每人分攤'}">${f1(l.per)}</td></tr>`).join('') || `<tr><td colspan="5">沒有品項</td></tr>`}</tbody></table></div></details>`; }).join('');
+}
+
+/* ---------- 廠商彙整 ---------- */
+function vGroups() {
+  const fs = $('#vSt').value, m = new Map();
+  cur().xs.forEach(x => { const st = +x.it.st || 0; if (fs !== '' && (fs === 'x' ? st === 2 : st !== +fs)) return;
+    const v = String(x.it.vendor || '').trim() || '（未填廠商）'; const g = m.get(v) || {v, rows: [], tot: 0}; g.rows.push(x); g.tot += x.sub; m.set(v, g); });
+  return [...m.values()].sort((a, b) => (a.v === '（未填廠商）') - (b.v === '（未填廠商）') || a.v.localeCompare(b.v));
+}
+const VH = ['品項', '規格／款式', '數量', '單位', '單價', '小計', '單號', '狀態'];
+function vRows(g) { return g.rows.map(x => [x.it.name, x.it.spec, x.it.qty, x.it.unit, x.it.price, Math.round(x.sub), x.it.order, STN[+x.it.st || 0]]); }
+function renderVendors() {
+  const all = vGroups(), v = $('#vSel').value, names = all.map(g => g.v);
+  $('#vSel').innerHTML = '<option value="">全部廠商</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join(''); $('#vSel').value = names.includes(v) ? v : '';
+  const gs = all.filter(g => !$('#vSel').value || g.v === $('#vSel').value);
+  $('#vNote').textContent = `${termObj().name} 學期・${AREA === 'all' ? '全部領域' : areaName(AREA)}：${gs.length} 家廠商、${gs.reduce((t, g) => t + g.rows.length, 0)} 項，合計 ${f0(gs.reduce((t, g) => t + g.tot, 0))} 元。`;
+  $('#vList').innerHTML = gs.map((g, i) => `<div class="card vcard"><h3><span>${esc(g.v)} <small>${g.rows.length} 項</small></span><span><small>合計 </small><b>${f0(g.tot)}</b> <button class="cp" data-vi="${i}">複製此廠商</button></span></h3>
+    <div class="tbl"><table class="stack"><thead><tr>${VH.map((h, k) => `<th class="${[2, 4, 5].includes(k) ? 'n' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${
+      vRows(g).map(r => `<tr>${r.map((c, k) => `<td class="${[2, 4, 5].includes(k) ? 'n' : ''}" data-l="${VH[k]}">${k === 5 ? f0(c) : esc(c)}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td colspan="5" data-l="">合計</td><td class="n" data-l="合計">${f0(g.tot)}</td><td colspan="2"></td></tr></tfoot></table></div></div>`).join('') || '<div class="card empty">沒有符合條件的品項</div>';
+  $('#vList').dataset.n = gs.length; vCache = gs;
+}
+let vCache = [];
+const vText = gs => gs.map(g => [`廠商：${g.v}`, VH.join('\t'), ...vRows(g).map(r => r.join('\t')), `合計\t\t\t\t\t${Math.round(g.tot)}`].join('\n')).join('\n\n');
+$('#vSel').onchange = renderVendors; $('#vSt').onchange = renderVendors;
+$('#bCopyV').onclick = () => copy(vText(vCache), '已複製廠商清單，可貼到 Excel 或 Email');
+$('#vList').addEventListener('click', e => { const b = e.target.closest('[data-vi]'); if (b) copy(vText([vCache[+b.dataset.vi]]), `已複製「${vCache[+b.dataset.vi].v}」的品項清單`); });
+
+/* ---------- 年段彙總 ---------- */
+const GH = ['名稱', '學生數', '支出金額', '國際處調撥', '須由學生負擔', '學生收費總和', '差額'];
+function res(d) { return Math.abs(d) < 1 ? '<span class="res ok">打平</span>' : d > 0 ? `<span class="res over">超過 ${f0(d)}</span>` : `<span class="res bad">不足 ${f0(-d)}</span>`; }
+function gRow(name, r, cls) { const d = r.fee - r.need;
+  return `<tr class="${cls || ''}"><td data-l="名稱">${name}</td><td class="n" data-l="學生數">${f0(r.n)}</td><td class="n" data-l="支出金額">${f0(r.cost)}</td><td class="n" data-l="國際處調撥">${f0(r.alloc)}</td><td class="n" data-l="須由學生負擔">${f0(r.need)}</td><td class="n" data-l="學生收費總和">${f0(r.fee)}</td><td class="n" data-l="差額" style="color:${d < -0.5 ? 'var(--warn)' : 'inherit'}">${d >= 0 ? '+' : '−'}${f0(Math.abs(d))}</td></tr>`; }
+const z0 = () => ({n: 0, cost: 0, alloc: 0, need: 0, fee: 0});
+const addR = (t, r) => { for (const k in t) t[k] += r[k]; return t; };
+function renderGrades() {
+  const g = cur(), stu = g.rows.filter(c => c.dept !== 'OFF');
+  const rowOf = k => ({n: k.n, cost: k.share * k.n, alloc: k.allocTotal, need: k.charge * k.n, fee: k.feeTotal});
+  const hd = h => '<tr>' + h.map((x, i) => `<th class="${i ? 'n' : ''}">${x}</th>`).join('') + '</tr>';
+  $('#tDept thead').innerHTML = hd(['學部', ...GH.slice(1)]); $('#tGr thead').innerHTML = hd(['年段／班級', ...GH.slice(1)]);
+  const sp = stu.filter(c => c.dept === 'SP').reduce((t, c) => addR(t, rowOf(c)), z0()), ip = stu.filter(c => c.dept === 'IP').reduce((t, c) => addR(t, rowOf(c)), z0());
+  $('#tDept tbody').innerHTML = gRow('雙語班(SP)', sp) + gRow('留學班(IP)', ip) + gRow('合計', addR(addR(z0(), sp), ip), 'tot');
+  const m = new Map();
+  stu.forEach(c => { const gr = (c.name.match(/G\d+/) || [])[0], key = gr || c.name; const e = m.get(key) || {key, ord: gr ? +gr.slice(1) : 999, cls: []}; e.cls.push(c); m.set(key, e); });
+  const groups = [...m.values()].sort((a, b) => a.ord - b.ord || a.key.localeCompare(b.key)); let T = z0();
+  $('#tGr tbody').innerHTML = groups.map(e => { const rs = e.cls.map(c => [c, rowOf(c)]), sum = rs.reduce((t, [, r]) => addR(t, r), z0()); addR(T, sum);
+    return gRow(`<b>${esc(e.key)}</b>`, sum, 'grp') + (rs.length > 1 ? rs.map(([c, r]) => gRow(esc(c.name), r, 'sub')).join('') : ''); }).join('');
+  $('#tGr tfoot').innerHTML = gRow('合計', T).replace('<tr class="">', '<tr>');
+  const offT = g.rows.filter(c => c.dept === 'OFF').reduce((s, c) => s + c.offTotal, 0);
+  $('#grNote').textContent = `${AREA === 'all' ? '全部領域' : `「${areaName(AREA)}」`}教務處經費（教室設備）${f0(offT)} 元，由處室支出，不列入上表。`;
+}
+
+/* ---------- 檢查 ---------- */
+function renderChecks() {
+  const g = cur(), xs = g.xs, L = [], nm = x => `${x.it.name || '未命名'}`, list = a => a.slice(0, 8).join('；') + (a.length > 8 ? ` 等 ${a.length} 項` : '');
+  const add = (lv, t, d) => L.push(`<li><span class="dot ${lv}"></span><div>${esc(t)}${d ? `<small>${esc(d)}</small>` : ''}</div></li>`);
+  const chk = (arr, lv, t, okT) => arr.length ? add(lv, `${t}（${arr.length}）`, list(arr.map(nm))) : add('', okT);
+  $('#chkH').textContent = AREA === 'all' ? '自動檢查（全部領域）' : `自動檢查（${areaName(AREA)}）`;
+  if (AREA === 'all') chk(xs.filter(x => !areaOf(x.it.area)), 'w', '有品項不屬於任何領域', '每個品項都屬於某個領域');
+  chk(xs.filter(x => !x.tg.length), 'e', '有品項還沒選收費對象，費用不會分攤給任何人', '每個品項都有收費對象');
+  chk(xs.filter(x => !(+x.it.qty) || !(+x.it.price)), 'e', '數量或單價是空的或 0', '每個品項都有數量與單價');
+  chk(xs.filter(x => +x.it.st !== 2), 'w', '尚未到貨', '全部品項都已到貨');
+  chk(xs.filter(x => [1, 2].includes(+x.it.st) && !String(x.it.order || '').trim()), 'w', '已下單或已到貨，但沒填單號', '已下單的品項都有單號');
+  chk(xs.filter(x => num(x.it.sub) != null && Math.abs(x.sub - x.auto) >= 1), 'w', '小計為手動金額，與單價×數量不同（請確認是折扣或運費）', '小計皆等於單價×數量');
+  chk(xs.filter(x => x.ipPart > x.sub + 0.5 || x.ipPart < 0), 'e', '留學班分攤金額大於小計或為負數', '留學班分攤金額都在合理範圍');
+  chk(xs.filter(x => x.dept === 'SP' && x.ipPart), 'e', '只有雙語班使用，卻填了留學班分攤金額', '純雙語班品項都沒有留學班分攤');
+  chk(xs.filter(x => x.dept === 'IP' && Math.abs(x.ipPart - x.sub) >= 1), 'w', '純留學班品項的分攤金額不等於小計', '純留學班品項皆全額由留學班分攤');
+  chk(xs.filter(x => x.mixed), 'e', '同時勾了教務處和學生班級（目前全額算教務處經費），請擇一', '教室設備品項都只由處室支出');
+  const z = (AREA === 'all' ? S.classes : clsOf(AREA)).filter(c => c.dept !== 'OFF' && !(+c.n) && xs.some(x => x.tg.includes(c.id)));
+  z.length ? add('e', '有班級人數是 0，卻被選為收費對象', z.map(c => c.name).join('、')) : add('', '被使用的班級都有人數');
+  if (AREA === 'all') { const lo = g.rows.filter(r => r.ovSet && r.fee < r.charge);
+    lo.length ? add('e', '實收覆寫低於每人應付材料費，會短收', lo.map(r => `${r.name}：實收 ${f0(r.fee)}，材料費 ${f1(r.charge)}`).join('；')) : add('', '各班實收都不低於應付材料費');
+    const dn = g.rows.filter(r => r.dept !== 'OFF' && new Set(r.ns).size > 1);
+    dn.length ? add('w', '同一個班在不同領域填的人數不一樣，合計時以最多的人數計算', dn.map(r => `${r.name}（${[...new Set(r.ns)].join('／')} 人）`).join('、')) : add('', '同一個班在各領域的人數一致'); }
+  const sum = f => g.rows.reduce((s, r) => s + f(r, r), 0);
+  const spSum = sum((c, k) => c.dept === 'SP' ? k.charge * (+c.n || 0) : 0), ipbSum = sum((c, k) => c.dept === 'IP' ? k.charge * (+c.n || 0) : 0), aSum = sum((c, k) => k.allocTotal), oSum = sum((c, k) => k.offTotal);
+  const diff = Math.abs(spSum + ipbSum + aSum + oSum - g.tot) + Math.abs(aSum - g.ip) + Math.abs(oSum - g.off) + Math.abs(ipbSum - g.ipb);
+  add(diff < 1 ? '' : 'e', diff < 1 ? '帳目平衡：雙語班 + 留學班 + 國際處調撥 + 教務處經費 = 材料總額' : '帳目不平衡，請檢查上面的項目', `雙語班 ${f0(spSum)} + 留學班 ${f0(ipbSum)} + 國際處 ${f0(aSum)} + 教務處 ${f0(oSum)} = ${f0(spSum + ipbSum + aSum + oSum)}；材料總額 ${f0(g.tot)}`);
+  add(g.feeSP >= g.sp - 0.5 ? '' : 'e', g.feeSP >= g.sp - 0.5 ? `雙語班(SP)預計收費比負擔多 ${f0(g.feeSP - g.sp)} 元（加收緩衝）` : `雙語班(SP)預計收費比負擔少 ${f0(g.sp - g.feeSP)} 元`, '');
+  if (g.ipb || g.feeIP) add(g.feeIP >= g.ipb - 0.5 ? '' : 'e', g.feeIP >= g.ipb - 0.5 ? `留學班(IP)預計收費比負擔多 ${f0(g.feeIP - g.ipb)} 元（加收緩衝）` : `留學班(IP)預計收費比負擔少 ${f0(g.ipb - g.feeIP)} 元`, '');
+  $('#chk').innerHTML = L.join('');
+  const bad = (L.join('').match(/dot e/g) || []).length; $('#nav a[data-t=check]').textContent = bad ? `檢查（${bad} 項待處理）` : '檢查';
+}
+
+/* ---------- 複製、備份 ---------- */
+const tsv = t => [...t.rows].map(r => [...r.cells].map(c => c.textContent.trim().replace(/\s+/g, ' ')).join('\t')).join('\n');
+async function copy(s, msg) { try { await navigator.clipboard.writeText(s); toast(msg); } catch (e) { $('#bkBox').hidden = false; $('#bkTa').value = s; $('#bkTa').select(); toast('無法自動複製，請按 Ctrl+C'); } }
+$('#bCopyF').onclick = () => copy(tsv($('#tFees')), '已複製各班收費表，可直接貼到 Excel');
+$('#bCopyG').onclick = () => copy(tsv($('#tDept')) + '\n\n' + tsv($('#tGr')), '已複製年段彙總表，可直接貼到 Excel');
+$('#bBackup').onclick = () => { $('#bkBox').hidden = false; $('#bkTa').value = ''; $('#bkBox').scrollIntoView({block: 'center'}); };
+$('#bBkX').onclick = () => $('#bkBox').hidden = true;
+$('#bDlJson').onclick = () => saveFile(`學用品費用資料_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(DB));
+$('#fJson').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('#bkTa').value = await f.text(); e.target.value = ''; $('#bImp').click(); };
+$('#bCopyB').onclick = () => copy(JSON.stringify(DB), '已複製備份資料（全部學期）');
+$('#bImp').onclick = () => { const txt = $('#bkTa').value.trim();
+  if (txt && !/^[{\[]/.test(txt)) { if (AREA === 'all') return toast('請先點上方的領域分頁，再匯入 Excel 品項'); $('#bkBox').hidden = true; location.hash = `${AREA}-items`; $('#bPasteT').click(); $('#pasteTa').value = txt; $('#pasteInfo').textContent = '這看起來是 Excel 表格，請選擇要取代，或加在後面。'; $('#pasteBox').scrollIntoView({block: 'center'}); return; }
+  try { const o = JSON.parse(txt);
+    if (Array.isArray(o.terms)) { const rev = DB.rev; DB = normDB(o); DB.rev = rev; if (!DB.terms.some(t => t.id === TERM)) TERM = DB.terms[0].id; S = termObj().data; }
+    else { if (!o.items || !o.classes) throw 0; termObj().data = norm(o); S = termObj().data; }
+    AREA = 'all'; renderClasses(); renderItems(); touch(); toast(Array.isArray(o.terms) ? '已匯入全部學期，記得按「儲存」' : `已匯入到 ${termObj().name}，記得按「儲存」`, true); }
+  catch (e) { toast(txt ? '匯入失敗：備份資料不完整，請重新按「複製備份」整段複製' : '請先把備份資料貼到框內'); } };
+
+/* ---------- 匯出 Excel／PDF ---------- */
+let DLN = null;
+const loadJs = src => new Promise((ok, no) => { if (document.querySelector(`script[src="${src}"]`)) return ok(); const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => no(new Error('load')); document.head.appendChild(el); });
+const CDN = {xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', pdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', h2c: 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'};
+const r1 = n => Math.round(n * 10) / 10, r0 = n => Math.round(n);
+function reportData() {
+  const aid = $('#exScope').value === 'area' && AREA !== 'all' ? AREA : 'all', g = G[aid] || G.all, all = aid === 'all';
+  const scope = all ? '全部領域' : areaName(aid), term = termObj().name, buf = +S.settings.buf || 0;
+  const sum = [['項目', '金額'], ['學期', term], ['範圍', scope], ['材料總額', r0(g.tot)], ['國際處調撥（留學班）', r0(g.ip)], ['教務處經費（教室設備）', r0(g.off)], ['雙語班負擔(SP)', r0(g.sp)], ['留學班負擔(IP)', r0(g.ipb)],
+    [`雙語班(SP)預計收費總額（加收 ${buf}%）`, r0(g.feeSP)], [`留學班(IP)預計收費總額（加收 ${buf}%）`, r0(g.feeIP)], ['匯出時間', new Date().toLocaleString('zh-TW')]];
+  const fees = [['班級', '學部', '人數', '每人材料費', '每人收費', '向學生收費總額', '國際處調撥', '教務處經費']].concat(g.rows.map(r => { const of = r.dept === 'OFF';
+    return [r.name, of ? '教室設備' : DL(r.dept), of ? '' : r.n, of ? '' : r1(r.share), of ? '不收費' : (r.fee || (r.alloc ? '國際處調撥' : 0)), of ? '' : r0(r.feeTotal), r.allocTotal ? r0(r.allocTotal) : '', of ? r0(r.offTotal) : '']; }));
+  const stu = g.rows.filter(r => r.dept !== 'OFF'), gv = r => ({n: r.n, cost: r.share * r.n, alloc: r.allocTotal, need: r.charge * r.n, fee: r.feeTotal}), ad = (t, x) => { for (const k in t) t[k] += x[k]; return t; }, z = () => ({n: 0, cost: 0, alloc: 0, need: 0, fee: 0});
+  const row = (nm, x) => [nm, x.n, r0(x.cost), r0(x.alloc), r0(x.need), r0(x.fee), r0(x.fee - x.need)];
+  const GH = ['名稱', '學生數', '支出金額', '國際處調撥', '須由學生負擔', '學生收費總和', '差額'];
+  const sp = stu.filter(r => r.dept === 'SP').reduce((t, r) => ad(t, gv(r)), z()), ip = stu.filter(r => r.dept === 'IP').reduce((t, r) => ad(t, gv(r)), z());
+  const m = new Map(); stu.forEach(r => { const gr = (r.name.match(/G\d+/) || [])[0], k = gr || r.name; const e = m.get(k) || {k, o: gr ? +gr.slice(1) : 999, rs: []}; e.rs.push(r); m.set(k, e); });
+  const grades = [GH, row('雙語班(SP)', sp), row('留學班(IP)', ip), row('合計', ad(ad(z(), sp), ip)), [], ['年段／班級', ...GH.slice(1)]];
+  let T = z(); [...m.values()].sort((a, b) => a.o - b.o || a.k.localeCompare(b.k)).forEach(e => { const s2 = e.rs.reduce((t, r) => ad(t, gv(r)), z()); ad(T, s2); grades.push(row(e.k, s2)); if (e.rs.length > 1) e.rs.forEach(r => grades.push(row('　' + r.name, gv(r)))); });
+  grades.push(row('合計', T));
+  const items = [['領域', '品項', '規格／款式', '數量', '單位', '單價', '小計', '學部', '收費對象', '購買狀態', '單號', '廠商']].concat(g.xs.map(x => [areaName(x.it.area), x.it.name, x.it.spec, x.it.qty === '' ? '' : +x.it.qty, x.it.unit, x.it.price === '' ? '' : +x.it.price, r0(x.sub), DL(x.dept), x.tg.map(id => C.cm[id].name).join('、'), STN[+x.it.st || 0], x.it.order || '', x.it.vendor || '']));
+  const vm = new Map(); g.xs.forEach(x => { const v = String(x.it.vendor || '').trim() || '（未填廠商）'; const e = vm.get(v) || []; e.push(x); vm.set(v, e); });
+  const vend = [['廠商', '品項', '規格／款式', '數量', '單位', '單價', '小計', '單號', '狀態']];
+  [...vm].sort((a, b) => (a[0] === '（未填廠商）') - (b[0] === '（未填廠商）') || a[0].localeCompare(b[0])).forEach(([v, xs]) => { xs.forEach(x => vend.push([v, x.it.name, x.it.spec, x.it.qty, x.it.unit, x.it.price, r0(x.sub), x.it.order || '', STN[+x.it.st || 0]])); vend.push([`${v} 合計`, '', '', '', '', '', r0(xs.reduce((t, x) => t + x.sub, 0)), '', '']); });
+  return {name: `學用品費用_${term}_${scope}`, title: `學用品費用核算表（${term}・${scope}）`, sheets: [['摘要', sum], ['各班收費', fees], ['年段彙總', grades], ['品項明細', items], ['廠商彙整', vend]]};
+}
+async function saveFile(filename, data) {
+  if (!DLN) DLN = window.claude && claude.use ? await claude.use('downloads').catch(() => null) : null;
+  if (!DLN) { const blob = data instanceof Blob ? data : new Blob([data]), a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast(`已下載：${filename}`); return; }
+  try { await DLN.save({filename, data}); toast(`已匯出：${filename}`); }
+  catch (e) { const c = e && e.code; toast(c === 'declined' ? '已取消下載' : c === 'rate_limited' ? '請稍候再試一次' : c === 'host_unavailable' ? '這個 App 不能存檔，請改用瀏覽器或電腦開啟' : '匯出失敗，請再試一次'); }
+}
+const busy = (on, msg) => { $('#bXlsx').disabled = $('#bPdf').disabled = on; $('#exMsg').textContent = msg || ''; };
+$('#bXlsx').onclick = async () => { busy(true, '產生 Excel 中…');
+  try { await loadJs(CDN.xlsx); const R = reportData(), wb = XLSX.utils.book_new();
+    R.sheets.forEach(([n, rows]) => { const ws = XLSX.utils.aoa_to_sheet(rows); ws['!cols'] = rows[0].map((_, i) => ({wch: Math.min(40, Math.max(8, ...rows.map(r => String(r[i] ?? '').length * 2)))})); XLSX.utils.book_append_sheet(wb, ws, n); });
+    const out = XLSX.write(wb, {bookType: 'xlsx', type: 'array'}); busy(false); await saveFile(R.name + '.xlsx', new Uint8Array(out));
+  } catch (e) { busy(false); toast('Excel 產生失敗，請檢查網路後再試'); } };
+$('#bPdf').onclick = async () => { busy(true, '產生 PDF 中，請稍候…');
+  try { await loadJs(CDN.h2c); await loadJs(CDN.pdf); const R = reportData();
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-20000px;top:0;z-index:-1'; document.body.appendChild(box);
+    const W = 1123, H = 794, cell = v => { const t = typeof v === 'number' ? v.toLocaleString('zh-TW') : String(v ?? ''); return `<td style="border:1px solid #bbb;padding:4px 6px;${typeof v === 'number' ? 'text-align:right;' : ''}white-space:${t.length <= 12 ? 'nowrap' : 'normal'}">${esc(t)}</td>`; };
+    const rowH = (head, r) => r.length ? `<tr>${head.map((_, k) => cell(r[k])).join('')}</tr>` : `<tr><td colspan="${head.length}" style="height:10px;border:0"></td></tr>`;
+    const shell = (pg, no, total) => `<div style="width:${W}px;${total ? `height:${H}px;` : ''}padding:36px 40px;background:#fff;color:#111;font:12px/1.45 'Noto Sans TC',system-ui,sans-serif;box-sizing:border-box;overflow:hidden">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:10px"><b style="font-size:18px">${esc(R.title)}</b><span style="color:#555">${total ? `第 ${no} / ${total} 頁` : ''}</span></div>
+        <div style="font-size:15px;font-weight:700;margin-bottom:6px">${esc(pg.n)}</div>
+        <table style="border-collapse:collapse;width:100%"><thead><tr>${pg.head.map(h => `<th style="border:1px solid #888;background:#eee;padding:4px 6px;text-align:left;white-space:nowrap">${esc(h)}</th>`).join('')}</tr></thead><tbody>${pg.body.map(r => rowH(pg.head, r)).join('')}</tbody></table></div>`;
+    /* 第一輪：量高度分頁，不讓內容被切掉 */
+    const pages = [];
+    R.sheets.forEach(([n, rows]) => { const head = rows[0], body = rows.slice(1), parts = []; let i = 0;
+      do { const pg = {n, head, body: []}; box.innerHTML = shell(pg); const tb = box.querySelector('tbody');
+        while (i < body.length) { tb.insertAdjacentHTML('beforeend', rowH(head, body[i])); if (box.firstChild.offsetHeight > H && pg.body.length) { tb.lastChild.remove(); break; } pg.body.push(body[i]); i++; }
+        parts.push(pg); } while (i < body.length);
+      parts.forEach((pg, k) => { if (parts.length > 1) pg.n = `${n}（${k + 1}/${parts.length}）`; pages.push(pg); }); });
+    const pdf = new jspdf.jsPDF({orientation: 'landscape', unit: 'pt', format: 'a4'}), pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+    for (let i = 0; i < pages.length; i++) { $('#exMsg').textContent = `產生 PDF 中…（${i + 1}/${pages.length} 頁）`;
+      box.innerHTML = shell(pages[i], i + 1, pages.length);
+      const cv = await html2canvas(box.firstChild, {scale: 2, backgroundColor: '#ffffff'}); if (i) pdf.addPage(); pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, pw, ph); }
+    box.remove(); const out = pdf.output('arraybuffer'); busy(false); await saveFile(R.name + '.pdf', out);
+  } catch (e) { busy(false); toast('PDF 產生失敗，請檢查網路後再試'); } };
+
+/* ---------- 上一步／重做 ---------- */
+const H = [], R = []; let LAST = JSON.stringify(DB), lastKey = '', lastT = 0;
+function commit(key) { const now = JSON.stringify(DB); if (now === LAST) return; const t = Date.now();
+  if (!(key && key === lastKey && t - lastT < 2000 && H.length)) { H.push(LAST); if (H.length > 80) H.shift(); }
+  lastKey = key || ''; lastT = t; LAST = now; R.length = 0; }
+function restore(json) { const rev = DB.rev; DB = normDB(JSON.parse(json)); DB.rev = rev; if (!DB.terms.some(t => t.id === TERM)) TERM = DB.terms[0].id; S = termObj().data; LAST = JSON.stringify(DB); lastKey = ''; SEL.clear();
+  if (AREA !== 'all' && !areaOf(AREA)) { AREA = 'all'; history.replaceState(null, '', `#all-${TAB}`); }
+  dirty = true; saveDraft(); renderClasses(); renderItems(); }
+function doUndo() { if (!H.length) return toast('沒有可以恢復的動作'); R.push(LAST); restore(H.pop()); toast('已恢復上一步'); }
+function doRedo() { if (!R.length) return; H.push(LAST); restore(R.pop()); toast('已重做'); }
+function histUI() { $('#bUndo').disabled = !H.length; $('#bRedo').disabled = !R.length; $('#bUndo').title = H.length ? `恢復上一步（還可恢復 ${H.length} 步，Ctrl+Z）` : '沒有可以恢復的動作'; }
+$('#bUndo').onclick = doUndo; $('#bRedo').onclick = doRedo;
+document.addEventListener('keydown', e => { if (!(e.ctrlKey || e.metaKey) || e.target.tagName === 'TEXTAREA') return; const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(); } else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); doRedo(); } });
+
+/* ---------- 儲存 ---------- */
+let art = null;
+function saveDraft() { try { localStorage.setItem(LS, JSON.stringify({base: DB.rev, db: DB, at: Date.now()})); } catch (e) {} }
+function touch(key) { commit(key); dirty = true; saveDraft(); refresh(); }
+function refresh() { calc(); renderTop(); histUI(); refreshItems(); renderVendors(); renderFees(); renderGrades(); renderChecks(); }
+function build() {
+  const d = new DOMParser().parseFromString(PRISTINE, 'text/html');
+  [...d.head.children, ...d.body.children].forEach(n => { if (!n.hasAttribute('data-k')) n.remove(); });
+  d.documentElement.removeAttribute('data-theme'); d.documentElement.removeAttribute('style'); [...d.documentElement.attributes].forEach(x => { if (x.name.startsWith('data-viewer')) d.documentElement.removeAttribute(x.name); });
+  d.getElementById('state').textContent = '\n' + JSON.stringify(Object.assign({}, DB, {rev: DB.rev + 1, cur: TERM})).replace(/</g, '\\u003c') + '\n';
+  return '<!DOCTYPE html>\n' + d.documentElement.outerHTML;
+}
+$('#bSave').onclick = async () => {
+  if (!art) { try { localStorage.setItem(SITE_KEY, JSON.stringify({db: DB, at: Date.now()})); localStorage.removeItem(LS); dirty = false; renderTop(); toast('已儲存在這台電腦的瀏覽器；要給其他電腦使用，請到「備份 / 匯出」按「下載資料檔」'); }
+    catch (e) { toast('儲存失敗：瀏覽器不允許存資料，請改用「下載資料檔」'); } return; }
+  const b = $('#bSave'); b.disabled = true; b.textContent = '儲存中…';
+  try { await art.publish(build()); try { localStorage.removeItem(LS); } catch (e) {} dirty = false; renderTop(); toast('已儲存，其他人打開網址就會看到最新資料'); }
+  catch (e) { const m = String(e && (e.code || e.message || e)); toast(/not_granted|not_writer/.test(m) ? '你只有檢視權限，無法儲存' : /conflict/.test(m) ? '有人剛儲存過，頁面將重新載入' : '儲存失敗，請稍後再試'); }
+  b.disabled = false; b.textContent = '儲存';
+};
+
+/* ---------- 還原未儲存資料 ---------- */
+function showRescue() { if (!CAND.length) { $('#rescue').hidden = true; return; }
+  const curAreas = new Set(DB.terms.flatMap(t => t.data.areas.map(a => t.name + '|' + a.name)));
+  $('#rsList').innerHTML = CAND.map((c, i) => `<div class="card" style="margin:8px 0;padding:10px 12px"><div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center">
+    <b>第 ${i + 1} 份${c.at ? `・最後編輯 ${esc(new Date(c.at).toLocaleString('zh-TW'))}` : ''}・共 ${c.n} 項</b><button class="pri sm" data-rs="${i}">還原這份</button></div>
+    ${c.nd.terms.map(t => `<div class="note" style="margin:4px 0 0;color:var(--ink)">${esc(t.name)}：${t.data.areas.map(a => { const n = t.data.items.filter(x => x.area === a.id).length, nw = !curAreas.has(t.name + '|' + a.name); return `<span style="${nw ? 'color:var(--acc);font-weight:700' : ''}">${esc(a.name)} ${n} 項${nw ? '（目前沒有）' : ''}</span>`; }).join('、')}</div>`).join('')}</div>`).join('');
+  $('#rescue').hidden = false; }
+$('#rsList').addEventListener('click', e => { const b = e.target.closest('[data-rs]'); if (!b) return; const c = CAND[+b.dataset.rs];
+  arm(b, '確定還原？', () => { const rev = DB.rev; DB = normDB(c.db); DB.rev = rev; if (!DB.terms.some(t => t.id === TERM)) TERM = DB.terms[DB.terms.length - 1].id; S = termObj().data;
+    $('#rescue').hidden = true; AREA = 'all'; history.replaceState(null, '', `#all-${TAB}`); renderClasses(); renderItems(); touch(); toast('已還原，請確認後按「儲存」', true); }); });
+$('#rsLater').onclick = () => $('#rescue').hidden = true;
+$('#rsNo').onclick = e => arm(e.currentTarget, '確定清除這些舊資料？', () => { CAND.forEach(c => { try { if (c.k !== LS) localStorage.removeItem(c.k); } catch (x) {} }); CAND.length = 0; $('#rescue').hidden = true; toast('已關閉，舊的未儲存資料已清除，之後不會再出現'); });
+
+/* ---------- 學期 ---------- */
+function setTerm(id) { if (!DB.terms.some(t => t.id === id)) return; TERM = id; try { localStorage.setItem(LS + ':term', id); } catch (e) {} S = termObj().data; SEL.clear(); $('#pasteBox').hidden = true;
+  if (AREA !== 'all' && !areaOf(AREA)) { AREA = 'all'; history.replaceState(null, '', `#all-${TAB}`); } renderClasses(); renderItems(); }
+function nextName() { const ns = DB.terms.map(t => t.name).filter(n => /^\d{3}[12]$/.test(n)).sort(); const l = ns[ns.length - 1]; if (!l) return '';
+  const y = +l.slice(0, 3), h = +l[3], n = h === 1 ? `${y}2` : `${y + 1}1`; return DB.terms.some(t => t.name === n) ? '' : n; }
+$('#terms').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'tDel') { const t = termObj(); if (DB.terms.length < 2) return toast('至少要保留一個學期');
+    if (!b.dataset.arm) toast(`再按一次刪除 ${t.name} 學期，裡面的 ${t.data.items.length} 個品項會一起刪除（刪錯可按「復原」）`);
+    arm(b, `確定刪除 ${t.name}？`, () => { DB.terms = DB.terms.filter(x => x.id !== t.id); setTerm(DB.terms[DB.terms.length - 1].id); touch(); toast(`已刪除 ${t.name} 學期，記得按「儲存」`, true); }); return; }
+  if (b.id === 'tAdd') { $('#tform').hidden = false; $('#tName').value = nextName(); $('#tCopy').checked = false; $('#tName').focus(); return; }
+  if (b.dataset.t && b.dataset.t !== TERM) { setTerm(b.dataset.t); toast(`已切換到 ${termObj().name} 學期`); } });
+$('#tX').onclick = () => $('#tform').hidden = true;
+$('#tOk').onclick = () => { const name = $('#tName').value.trim(); if (!name) return toast('請輸入學期名稱，例如 1161');
+  if (DB.terms.some(t => t.name === name)) return toast(`已經有 ${name} 學期`);
+  const src = JSON.parse(JSON.stringify(S)); src.items = $('#tCopy').checked ? src.items.map(x => Object.assign(x, {id: nid('i'), st: 0, order: ''})) : [];
+  const t = {id: nid('t'), name, data: norm(src)}; DB.terms.push(t); $('#tform').hidden = true; setTerm(t.id); touch(); toast(`已建立 ${name} 學期`, true); };
+$('#termEd').addEventListener('input', e => { const t = DB.terms.find(x => x.id === e.target.closest('.mini').dataset.id); t.name = e.target.value; touch('t' + t.id); });
+$('#termEd').addEventListener('click', e => { const b = e.target; if (!b.classList.contains('del')) return; const id = b.closest('.mini').dataset.id, t = DB.terms.find(x => x.id === id);
+  if (DB.terms.length < 2) return toast('至少要保留一個學期');
+  arm(b, '確定？', () => { DB.terms = DB.terms.filter(x => x.id !== id); if (TERM === id) setTerm(DB.terms[DB.terms.length - 1].id); else renderClasses(); touch(); toast(`已刪除 ${t.name} 學期（可按復原）`, true); });
+  if (b.dataset.arm) toast(`再按一次「確定？」刪除 ${t.name} 學期，裡面的 ${t.data.items.length} 個品項會一起刪除`); });
+
+/* ---------- 路由：#領域-分頁 ---------- */
+function route() {
+  const m = location.hash.slice(1).match(/^([A-Za-z0-9]+)-([a-z]+)$/) || [];
+  const a = m[1] && (m[1] === 'all' || areaOf(m[1])) ? m[1] : 'all', t = TABS.includes(m[2]) ? m[2] : 'items';
+  const changed = a !== AREA; AREA = a; TAB = t;
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + t));
+  if (changed) { SEL.clear(); $('#pasteBox').hidden = true; renderClasses(); renderItems(); } else refresh();
+}
+addEventListener('hashchange', route);
+renderClasses(); renderItems(); route();
+if (window.claude && claude.use) claude.use('artifact').then(a => { art = a; }).catch(() => {});
+}
+</script>
+</body>
+</html>
